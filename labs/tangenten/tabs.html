@@ -33,7 +33,36 @@
     </div>
   </section>
 
-  <!-- ================= 2 STEIGUNG AN y = x² ================= -->
+  <!-- ================= 2 STEIGUNG IN P (Q rückt näher) ================= -->
+  <section id="tab-sek" class="tab" hidden>
+    <p class="lede" style="margin-bottom:12px">Q rückt immer näher an P. Berechne jedes Mal die Steigung der Geraden durch P und Q.</p>
+    <div class="stage">
+      <section>
+        <canvas id="cSek" aria-label="Normalparabel mit Gerade durch P und Q"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--curve)"></i>y = x²</span>
+          <span><i style="background:var(--a)"></i>Gerade durch P und Q</span>
+          <span id="sekLegT" hidden><i style="background:var(--d)"></i>Tangente in P</span>
+        </div>
+      </section>
+      <aside class="side">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <p class="label" style="margin:0">Lupe</p><span class="zoomf" id="sekZoom"></span>
+          </div>
+          <canvas id="cSekL" class="lupe" aria-label="Vergrößerung um P und Q"></canvas>
+        </div>
+        <div class="card" id="sekCard">
+          <div class="tblwrap" id="sekTbl"></div>
+          <div class="row" id="sekBtns" style="margin-top:10px"><button class="btn primary" id="sekCheck" type="button">Prüfen</button></div>
+          <div class="feedback" id="sekFb" aria-live="polite"></div>
+        </div>
+        <div class="card" id="sekQ" hidden></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= 3 STEIGUNG AN y = x² ================= -->
   <section id="tab-nor" class="tab" hidden>
     <p class="lede" style="margin-bottom:12px">Bestimme an jeder Stelle die Steigung der Tangente.</p>
     <div class="stage">
@@ -63,7 +92,7 @@
     </div>
   </section>
 
-  <!-- ================= 3 KUBISCHE FUNKTIONEN ================= -->
+  <!-- ================= 4 KUBISCHE FUNKTIONEN ================= -->
   <section id="tab-kub" class="tab" hidden>
     <p class="lede" id="kubLede" style="margin-bottom:12px">Schieb P über die Kurve und trag Punkte ein.</p>
     <div class="stage">

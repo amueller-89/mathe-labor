@@ -10,6 +10,7 @@
   "ueben": false,
   "tabs": [
     { "id": "tan", "label": "Tangente", "slug": "tangente" },
+    { "id": "sek", "label": "Steigung in P", "slug": "steigung-in-p" },
     { "id": "nor", "label": "Steigung an y = x²", "slug": "normalparabel" },
     { "id": "kub", "label": "Kubische Funktionen", "slug": "kubisch" }
   ]

@@ -1,6 +1,6 @@
 /* =============================================================
    TANGENTEN-LABOR (nur Erkunden, kein Rechentrainer)
-   tan: Tangente an y = x² mit Lupe · nor: Steigungen an y = x² → Gerade
+   tan: Tangente an y = x² mit Lupe · sek: Q rückt an P (Steigung als Grenzwert) · nor: Steigungen an y = x² → Gerade
    kub: kubische Funktion → Punkte liegen auf einer Parabel
    ============================================================= */
 const C = n => tok(n);
@@ -90,7 +90,172 @@ document.querySelectorAll("#tanZoom button").forEach(b => b.addEventListener("cl
 }));
 
 /* =============================================================
-   2 STEIGUNGEN AN y = x² (Tabelle → Punkte → Gerade)
+   2 STEIGUNG IN P: Q rückt in Schritten an P heran (Grenzwert ohne Theorie)
+   Runde: a = Stelle von P, hs = Abstände Δx (Zeile für Zeile), view = [R, cx, cy], lim = Steigung der Tangente
+   ============================================================= */
+const SEK = [
+  { a: 1, hs: [2, 1, 0.5, 0.1, 0.01], view: [5.5, 1.5, 4.5], lim: 2 },
+  { a: 3, hs: [1, 0.1, 0.01], view: [8.5, 1.5, 8], lim: 6 },
+];
+const SEK_FREI = [2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.001]; // Δx zum freien Ausprobieren am Ende
+const bS = new Board($("cSek")), bSL = new Board($("cSekL"), 1);
+bSL.lab = 1e9; bSL.xName = bSL.yName = " ";
+const sekFresh = r => ({ r, row: 0, v: [], stage: 0, free: SEK[r].hs.length - 1 });
+let sek = Object.assign(sekFresh(0), EXS.sek || {});
+let sekH = null, sekAnim = 0; // gerade gezeigtes Δx (läuft beim Weiterrücken weich zum neuen Wert)
+const sekR = () => SEK[sek.r];
+const sekDy = (a, h) => r6(f2(a + h) - f2(a));
+const sekSave = () => { EXS.sek = sek; exSave(); };
+const sekTarget = () => sek.stage >= 2 ? SEK_FREI[sek.free] : sekR().hs[Math.min(sek.row, sekR().hs.length - 1)];
+function sekMove(h) {
+  const h0 = sekH == null ? h : sekH, t0 = performance.now(), id = ++sekAnim;
+  const step = t => {
+    if (id !== sekAnim) return;
+    const k = Math.min(1, (t - t0) / 700), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+    sekH = Math.exp(Math.log(h0) + (Math.log(h) - Math.log(h0)) * e);
+    drawSek();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function sekTable() {
+  const R = sekR(), a = R.a, rows = sek.stage > 0 ? R.hs.length : sek.row + 1;
+  let h = `<div class="pt" style="font-size:22px">P(${num(a)} | ${num(f2(a))})</div>
+    <table class="st"><colgroup><col class="dx"><col class="q"><col class="dy"><col class="m"></colgroup>
+    <tr><th>Δx</th><th style="text-align:left">Q</th><th>Δy</th><th>Steigung</th></tr>`;
+  for (let i = 0; i < rows; i++) {
+    const x = R.hs[i], v = sek.v[i] || {};
+    const cell = (k, want) => v[k] ? `<input value="${num(want)}" readonly class="ok">` : `<input data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${k === "dy" ? "Δy" : "Steigung"}">`;
+    h += `<tr class="${i === sek.row && sek.stage === 0 ? "act" : ""}"><td class="dx">${num(x)}</td><td class="q">Q(${num(a + x)} | ${num(f2(a + x))})</td>
+      <td>${cell("dy", sekDy(a, x))}</td><td>${cell("m", r6(sekDy(a, x) / x))}</td></tr>`;
+  }
+  $("sekTbl").innerHTML = h + "</table>";
+  $("sekTbl").querySelectorAll("input[data-k]").forEach(el => {
+    el.addEventListener("input", () => el.classList.remove("bad"));
+    el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sekCheck(); } });
+  });
+  $("sekBtns").hidden = sek.stage > 0;
+  if (sek.stage > 0) { $("sekFb").textContent = ""; $("sekFb").className = "feedback"; }
+  const first = $("sekTbl").querySelector("input[data-k]");
+  if (first && current === "sek") setTimeout(() => first.focus(), 50);
+}
+function sekCheck() {
+  if (sek.stage > 0) return;
+  const R = sekR(), x = R.hs[sek.row], fb = $("sekFb"), v = sek.v[sek.row] = sek.v[sek.row] || {};
+  const want = { dy: sekDy(R.a, x), m: r6(sekDy(R.a, x) / x) };
+  let bad = false, empty = false;
+  ["dy", "m"].forEach(k => {
+    const el = $("sekTbl").querySelector(`input[data-k="${k}"]`); if (!el) return;
+    if (!el.value.trim()) { empty = true; return; }
+    const n = parse(el.value);
+    if (!isNaN(n) && near(n, want[k], 1e-7)) { v[k] = true; el.classList.add("ok"); el.readOnly = true; el.removeAttribute("data-k"); }
+    else { bad = true; el.classList.add("bad"); }
+  });
+  if (bad || empty) {
+    fb.className = "feedback no"; fb.textContent = bad ? "Noch nicht." : "Richtig! Jetzt noch die Steigung.";
+    if (!bad) fb.className = "feedback ok";
+    sekSave(); drawSek();
+    const nx = $("sekTbl").querySelector("input[data-k]"); if (nx && !bad) nx.focus();
+    return;
+  }
+  fb.className = "feedback ok"; fb.textContent = "Richtig!";
+  if (sek.row + 1 < R.hs.length) {
+    setTimeout(() => { sek.row++; sekSave(); fb.textContent = ""; sekTable(); sekMove(sekTarget()); }, 600);
+  } else { sek.stage = 1; sekSave(); sekTable(); sekQuestion(); drawSek(); seen($("sekQ")); }
+  drawSek();
+}
+$("sekCheck").addEventListener("click", sekCheck);
+function sekQuestion() {
+  const box = $("sekQ"), R = sekR(); box.hidden = sek.stage === 0; box.innerHTML = "";
+  $("sekLegT").hidden = sek.stage < 2;
+  if (sek.stage === 0) return;
+  if (sek.stage === 1) {
+    box.insertAdjacentHTML("beforeend", `<p class="qh">Die Steigungen kommen immer näher an die Zahl …</p>
+      <div class="qa"><input id="sekIn" class="num" inputmode="decimal" autocomplete="off"><button class="btn primary" id="sekGo" type="button">Prüfen</button></div>
+      <div class="feedback" id="sekQFb" aria-live="polite"></div>`);
+    const inp = $("sekIn"), fb = $("sekQFb");
+    const go = () => {
+      const v = parse(inp.value);
+      if (isNaN(v)) { fb.className = "feedback no"; fb.textContent = "Bitte eine Zahl eintippen."; return; }
+      const ok = near(v, R.lim, 1e-9);
+      inp.classList.toggle("ok", ok); inp.classList.toggle("bad", !ok);
+      fb.className = "feedback " + (ok ? "ok" : "no"); fb.textContent = ok ? "Richtig!" : "Noch nicht.";
+      if (ok) {
+        inp.readOnly = true; $("sekGo").disabled = true;
+        setTimeout(() => { sek.stage = 2; sek.free = SEK_FREI.length - 1; sekSave(); sekQuestion(); sekMove(sekTarget()); seen(box); }, 700);
+      }
+    };
+    $("sekGo").addEventListener("click", go);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    inp.addEventListener("input", () => inp.classList.remove("bad"));
+    if (current === "sek") setTimeout(() => inp.focus(), 50);
+    return;
+  }
+  const more = sek.r + 1 < SEK.length;
+  box.insertAdjacentHTML("beforeend", `<div class="rule">Rückt Q ganz nah an P, wird die Gerade durch P und Q zur <span class="cd">Tangente</span>. Ihre Steigung in P ist <span class="ce">${num(R.lim)}</span>.</div>
+    <div class="live" id="sekLive"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="sekFar" type="button">Q weiter weg</button>
+      <button class="btn" id="sekNear" type="button">Q näher ran</button>
+    </div>
+    <div class="row" style="margin-top:12px">${more ? `<button class="btn primary" id="sekNext" type="button">Weiter: P bei x = ${num(SEK[sek.r + 1].a)}</button>` : ""}
+      ${sek.r > 0 ? `<button class="btn" id="sekBack" type="button">Zurück zu x = ${num(SEK[0].a)}</button>` : ""}</div>`);
+  const nudge = d => { sek.free = clamp(sek.free + d, 0, SEK_FREI.length - 1); sekSave(); sekLive(); sekMove(sekTarget()); };
+  $("sekFar").addEventListener("click", () => nudge(-1));
+  $("sekNear").addEventListener("click", () => nudge(1));
+  if (more) $("sekNext").addEventListener("click", () => sekRound(sek.r + 1));
+  if ($("sekBack")) $("sekBack").addEventListener("click", () => sekRound(0));
+  sekLive();
+}
+// Rundenwechsel: schon fertige Runden bleiben fertig
+function sekRound(r) {
+  EXS.sekDone = EXS.sekDone || {}; EXS.sekDone[sek.r] = sek;
+  sek = EXS.sekDone[r] || sekFresh(r); sekH = null; sekSave();
+  [bS.R, bS.cx, bS.cy] = sekR().view;
+  $("sekFb").textContent = ""; sekTable(); sekQuestion(); sekMove(sekTarget());
+}
+function sekLive() {
+  const el = $("sekLive"); if (!el) return;
+  const R = sekR(), h = SEK_FREI[sek.free], m = r6(sekDy(R.a, h) / h);
+  el.innerHTML = `Δx ${fx("", num(h), 3.4)} &nbsp; Steigung ${fx("ce", num(m), 3.8, "left")}`;
+  $("sekFar").disabled = sek.free === 0; $("sekNear").disabled = sek.free === SEK_FREI.length - 1;
+}
+// Gerade durch P und Q, Steigungsdreieck (Δx nach rechts, Δy nach oben), Punkte
+function sekScene(B, a, h, lupe) {
+  const y0 = f2(a), dy = f2(a + h) - y0, m = dy / h, ink = C("--ink"), ce = C("--e"), ca = C("--a");
+  B.curve(f2, C("--curve"), lupe ? 6 : 3.5);
+  B.curve(x => y0 + m * (x - a), ca, 2.5);
+  if (sek.stage >= 2) B.curve(x => y0 + d2(a) * (x - a), C("--d"), 3, [9, 7]); // gestrichelt obendrauf: deckt sich fast mit der Geraden
+  B.seg(a, y0, a + h, y0, ink, 2.5, []);
+  B.seg(a + h, y0, a + h, y0 + dy, ce, 3.5, []);
+  const R = sekR(), i = R.hs.findIndex(x => near(x, h, 1e-9)), known = sek.stage > 0 || (i >= 0 && i < sek.row) || (i === sek.row && sek.v[i] && sek.v[i].dy);
+  if (lupe || B.u * h > 44) {
+    B.tag([["Δx = " + num(r6(h)), ink]], (B.X(a) + B.X(a + h)) / 2, B.Y(y0) + 4, { align: "center", base: "top", size: 15 });
+    const dyTxt = "Δy = " + (known || sek.stage >= 2 || i < 0 ? num(r6(dy)) : "?");
+    B.tag([[dyTxt, ce]], B.X(a + h) + 8, B.Y(y0 + dy / 2), { align: "left", base: "middle", size: 15 });
+  }
+  B.dot(a, y0, ink, lupe ? 7 : 6);
+  B.dot(a + h, y0 + dy, ca, lupe ? 7 : 6);
+  B.tag([["P", ink]], B.X(a) - 10, B.Y(y0) - 8, { align: "right", base: "bottom", size: 16 });
+  if (Math.hypot(B.u * h, B.u * dy) > 30) B.tag([["Q", ca]], B.X(a + h) - 10, B.Y(y0 + dy) - 8, { align: "right", base: "bottom", size: 16 });
+}
+function drawSek() {
+  const R = sekR(), a = R.a, h = sekH == null ? sekTarget() : sekH, y0 = f2(a), dy = f2(a + h) - y0;
+  [bS.R, bS.cx, bS.cy] = R.view;
+  const B = bS; B.begin();
+  const L = bSL; L.cx = a + h / 2; L.cy = y0 + dy / 2; L.R = Math.max(h, dy) * 0.85;
+  sekScene(B, a, h, false);
+  const z = B.R / L.R, c = B.ctx;
+  if (z >= 2) { // Kreis = Ausschnitt der Lupe (nur, wenn sie wirklich vergrößert)
+    c.save(); c.setLineDash([5, 4]); c.strokeStyle = C("--muted"); c.lineWidth = 1.5;
+    c.beginPath(); c.arc(B.X(L.cx), B.Y(L.cy), Math.max(12, L.R * B.u), 0, 2 * Math.PI); c.stroke(); c.restore();
+  }
+  L.begin(); sekScene(L, a, h, true);
+  $("sekZoom").textContent = (z < 2 ? "" : (z < 20 ? Math.round(z) : Number(z.toPrecision(2))) + "× vergrößert");
+}
+
+/* =============================================================
+   3 STEIGUNGEN AN y = x² (Tabelle → Punkte → Gerade)
    Ein Beispiel: f, df, fn (Gleichung), xs (Stellen), view/sview [R, cx, cy], m, b (Gerade der Steigungen),
    ask (Stelle für die Vorhersage), rule (Merksatz)
    ============================================================= */
@@ -246,7 +411,7 @@ const NOR = slopeLab("nor", [{
 }]);
 
 /* =============================================================
-   3 KUBISCHE FUNKTION (angeleitet: Punkte sammeln → Parabel)
+   4 KUBISCHE FUNKTION (angeleitet: Punkte sammeln → Parabel)
    y = ¼x³ − 3x + 1, Hochpunkt (−2|5), Tiefpunkt (2|−3), Wendepunkt (0|1)
    Steigung: ¾(x − 1)² − 3 (Parabel mit Scheitel (1|−3), Nullstellen −1 und 3)
    ============================================================= */
@@ -319,7 +484,7 @@ $("kubClear").addEventListener("click", () => { kub.pts = []; kubSave(); updKub(
 
 /* ---------- Anbindung an das gemeinsame Gerüst ---------- */
 const EXPLORE = {
-  draw: { tan: drawTan, nor: NOR.draw, kub: drawKub },
-  canvases: ["cTan", "cLupe", "norC", "norS", "cKub", "kubS"],
-  init() { updTan(); NOR.init(); updKub(); kubQuestion(); },
+  draw: { tan: drawTan, sek: drawSek, nor: NOR.draw, kub: drawKub },
+  canvases: ["cTan", "cLupe", "cSek", "cSekL", "norC", "norS", "cKub", "kubS"],
+  init() { updTan(); sekTable(); sekQuestion(); drawSek(); NOR.init(); updKub(); kubQuestion(); },
 };

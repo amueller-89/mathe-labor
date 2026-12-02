@@ -35,3 +35,15 @@ table.tt td.act input{border-color:var(--d)}
 .pt.kubeq{font-size:38px;margin:6px 0 16px}
 .legend .leq{font-weight:400}
 .legend .leq span{display:inline}
+/* Steigung in P: Tabelle Δx | Q | Δy | Steigung, feste Spalten */
+table.st{table-layout:fixed;width:auto;border-collapse:collapse}
+table.st th,table.st td{padding:3px 4px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.st th{font-size:15px;color:var(--muted);font-weight:700}
+table.st col.dx{width:64px} table.st col.q{width:150px} table.st col.dy{width:92px} table.st col.m{width:92px}
+table.st td.q{text-align:left;font-weight:700}
+table.st tr.act td{background:color-mix(in srgb,var(--a) 12%,transparent)}
+table.st td.dx{font-weight:700}
+table.st input{font:inherit;font-weight:700;width:100%;padding:3px 0;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+table.st input.ok{border-color:var(--e);background:var(--ok-bg);color:var(--e)}
+table.st input.bad{border-color:var(--pencil);background:var(--bad-bg);color:var(--pencil)}
+.zoomf{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}

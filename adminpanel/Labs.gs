@@ -10,7 +10,7 @@ const LABS = {
   },
   tangenten: {
     title: "Tangenten-Labor", file: "Tangenten", pfad: "tangente", klasse: "OIIIa",
-    tabs: [["tan", "1 Tangente", "Erkunden"], ["nor", "2 Steigung an y = x²", "Erkunden"], ["kub", "3 Kubische Funktionen", "Erkunden"]],
+    tabs: [["tan", "1 Tangente", "Erkunden"], ["sek", "2 Steigung in P", "Erkunden"], ["nor", "3 Steigung an y = x²", "Erkunden"], ["kub", "4 Kubische Funktionen", "Erkunden"]],
   },
   binomi: {
     title: "Binomi-Labor", file: "Binomi", pfad: "binomi", klasse: "OIIIa",
