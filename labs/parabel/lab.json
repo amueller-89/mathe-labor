@@ -8,7 +8,8 @@
   "tabs": [
     { "id": "sp", "label": "Scheitelpunktform", "slug": "scheitelpunktform" },
     { "id": "forms", "label": "Drei Formen", "slug": "drei-formen" },
-    { "id": "pq", "label": "pq-Formel", "slug": "pq-formel" }
+    { "id": "pq", "label": "pq-Formel", "slug": "pq-formel" },
+    { "id": "um", "label": "Umrechnen", "slug": "umrechnen" }
   ],
   "skizze": "Parabel",
   "win": "Scheitelpunktform, Nullstellenform, pq-Formel und Ablesen aus der Skizze: Du kannst Parabeln jetzt in allen Formen. Richtig gut gemacht!",

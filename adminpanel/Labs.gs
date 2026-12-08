@@ -6,7 +6,7 @@ const LABS = {
   },
   parabel: {
     title: "Parabel-Labor", file: "Parabel", pfad: "parabel", klasse: "OIIIa",
-    tabs: [["sp", "1 Scheitelpunktform", "Erkunden"], ["forms", "2 Drei Formen", "Erkunden"], ["pq", "3 pq-Formel", "Erkunden"], ["train", "4 Rechentrainer", "Üben"], ["pro", "5 Profi ★", "Üben"]],
+    tabs: [["sp", "1 Scheitelpunktform", "Erkunden"], ["forms", "2 Drei Formen", "Erkunden"], ["pq", "3 pq-Formel", "Erkunden"], ["um", "4 Umrechnen", "Erkunden"], ["train", "5 Rechentrainer", "Üben"], ["pro", "6 Profi ★", "Üben"]],
   },
   tangenten: {
     title: "Tangenten-Labor", file: "Tangenten", pfad: "tangente", klasse: "OIIIa",

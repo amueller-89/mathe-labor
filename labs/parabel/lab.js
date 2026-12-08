@@ -512,11 +512,214 @@ const PRO = [
     ex: "Gleichsetzen: x² = 2x − 1, also x² − 2x + 1 = 0. Unter der Wurzel steht 1 − 1 = 0, also genau eine Lösung x = 1. Die Gerade berührt die Parabel in P(1 | 1)." },
 ];
 
+/* =============================================================
+   5 UMRECHNEN: eine Form wird gelost, die anderen beiden ausrechnen
+   ============================================================= */
+const UM_NAMES = ["Scheitelpunktform", "Nullstellenform", "Allgemeine Form"];
+// Scheitelpunktform frei eingetippt: a(x − d)² + e, auch x², −(x+2)² → { a, d, e } oder null
+function parseSp(str) {
+  const s = String(str).toLowerCase().replace(/^\s*y\s*=/, "").replace(/[−–—]/g, "-").replace(/[·*×\s]/g, "").replace(/,/g, ".").replace(/\^2/g, "²").replace(/(\)|x)2/g, "$1²");
+  const m = s.match(/^([+-]?\d*\.?\d*)(?:\(x([+-])(\d*\.?\d+)\)²|x²)(?:([+-])(\d*\.?\d+))?$/);
+  if (!m) return null;
+  const a = m[1] === "" || m[1] === "+" ? 1 : m[1] === "-" ? -1 : Number(m[1]);
+  const d = m[2] ? (m[2] === "-" ? 1 : -1) * Number(m[3]) : 0, e = m[4] ? (m[4] === "-" ? -1 : 1) * Number(m[5]) : 0;
+  return isNaN(a) || isNaN(d) || isNaN(e) ? null : { a, d, e };
+}
+// allgemeine Form, zusammengefasst: jede Potenz höchstens einmal → { A, B, C } oder null
+function parsePoly(str) {
+  let s = String(str).toLowerCase().replace(/^\s*y\s*=/, "").replace(/[−–—]/g, "-").replace(/[·*×\s]/g, "").replace(/,/g, ".").replace(/\^2/g, "²").replace(/x2/g, "x²");
+  if (!s) return null;
+  if (!/^[+-]/.test(s)) s = "+" + s;
+  const terms = s.match(/[+-][^+-]+/g);
+  if (!terms || terms.join("") !== s) return null;
+  const k = [0, 0, 0], seen = [0, 0, 0];
+  for (const t of terms) {
+    const m = t.match(/^([+-])(\d*\.?\d*)(x²|x)?$/); if (!m || (!m[2] && !m[3])) return null;
+    const deg = m[3] === "x²" ? 2 : m[3] ? 1 : 0, v = (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : Number(m[2]));
+    if (isNaN(v) || seen[deg]++) return null; k[deg] = v;
+  }
+  return { A: k[2], B: k[1], C: k[0] };
+}
+
+const bU = new Board($("cUm"), 10); bU.lab = 2;
+const umCards = [...document.querySelectorAll(".umc")];
+let um = null, umBusy = false, umDone = false, umTimer = null;
+function umMake() {
+  let a, x1, x2;
+  do { a = pick([1, 1, -1, -1, 2, -2, 3, -3]); x1 = rnd(15) - 7; x2 = rnd(15) - 7; }
+  while (x1 >= x2 || (x2 - x1) % 2 || Math.abs(a) * ((x2 - x1) / 2) ** 2 > 9 || Math.abs((x1 + x2) / 2) > 5
+         || (um && um.a === a && um.x1 === x1 && um.x2 === x2));
+  return { a, x1, x2, d: (x1 + x2) / 2, e: -a * ((x2 - x1) / 2) ** 2, B: -a * (x1 + x2), C: a * x1 * x2, given: rnd(3) };
+}
+const umHTML = (f, col) => f === 0 ? scheitelHTML(um.a, um.d, um.e, col) : f === 1 ? nullHTML(um.a, um.x1, um.x2, col) : polyHTML(um.a, um.B, um.C);
+const umPlain = f => umHTML(f, false).replace(/^y = /, "");
+function umNew() {
+  clearTimeout(umTimer); um = umMake(); umBusy = true; umDone = false;
+  $("umFb").textContent = ""; $("umFb").className = "feedback";
+  umCards.forEach(c => { c.classList.remove("lit", "given"); c.querySelector(".umbody").innerHTML = ""; });
+  [$("umCheck"), $("umSolve")].forEach(b => b.disabled = true);
+  drawUm();
+  // Los: Rahmen läuft über die drei Karten, wird langsamer und bleibt auf der gezogenen stehen
+  const steps = 9 + um.given; let i = 0;
+  const tick = () => {
+    umCards.forEach((c, j) => c.classList.toggle("lit", j === i % 3));
+    if (i === steps) { umTimer = setTimeout(umReveal, 350); return; }
+    umTimer = setTimeout(tick, 60 * Math.pow(1.2, i++));
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { i = steps; } tick();
+}
+function umReveal() {
+  umBusy = false;
+  umCards.forEach((c, f) => {
+    c.classList.remove("lit"); c.classList.toggle("given", f === um.given);
+    const b = c.querySelector(".umbody");
+    b.innerHTML = f === um.given ? `<div class="formula">${umHTML(f, true)}</div>`
+      : `<span class="y">y =</span><input data-f="${f}" autocomplete="off" spellcheck="false" aria-label="${UM_NAMES[f]}"><button class="btn small" data-ex="${f}">Musterbeispiel</button>`;
+  });
+  document.querySelectorAll(".umc input").forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") umCheck(); }));
+  document.querySelectorAll(".umc [data-ex]").forEach(b => b.addEventListener("click", () => umOpenEx(um.given, +b.dataset.ex)));
+  [$("umCheck"), $("umSolve")].forEach(b => b.disabled = false);
+  const first = document.querySelector(".umc input"); if (first && current === "um") first.focus({ preventScroll: true });
+}
+function umOk(f, str) {
+  if (f === 0) { const g = parseSp(str); return g && { ok: near(g.a, um.a) && near(g.d, um.d) && near(g.e, um.e) }; }
+  if (f === 1) { const g = parseNf(str); return g && { ok: near(g.a, um.a) && ((near(g.xs[0], um.x1) && near(g.xs[1], um.x2)) || (near(g.xs[0], um.x2) && near(g.xs[1], um.x1))) }; }
+  const g = parsePoly(str); return g && { ok: near(g.A, um.a) && near(g.B, um.B) && near(g.C, um.C) };
+}
+function umCheck() {
+  if (umBusy || umDone) return;
+  const ins = [...document.querySelectorAll(".umc input")], fb = $("umFb");
+  if (ins.some(el => !el.value.trim())) { fb.className = "feedback no"; fb.textContent = "Bitte beide ausfüllen."; return; }
+  let all = true, form = null;
+  ins.forEach(el => {
+    const f = +el.dataset.f, r = umOk(f, el.value);
+    if (!r && form === null) form = f;
+    const ok = !!(r && r.ok); all = all && ok; mark(el, ok);
+  });
+  if (all) { umDone = true; ins.forEach(el => el.readOnly = true); fb.className = "feedback ok"; fb.textContent = "Richtig!"; drawUm(); return; }
+  fb.className = "feedback no";
+  fb.textContent = form !== null ? UM_NAMES[form] + ": Form prüfen." : "Noch nicht.";
+}
+function umSolve() {
+  if (umBusy) return;
+  document.querySelectorAll(".umc input").forEach(el => {
+    if (el.classList.contains("ok")) return;
+    el.value = umPlain(+el.dataset.f); el.classList.remove("bad"); el.classList.add("sol"); el.readOnly = true;
+  });
+  umDone = true; $("umFb").textContent = ""; drawUm();
+}
+function drawUm() {
+  const B = bU; B.grid = umDone; B.begin();
+  if (!um) return;
+  B.curve(x => um.a * (x - um.x1) * (x - um.x2), tok("--curve"), 3.5);
+  if (!umDone) return;
+  const ink = tok("--ink"), cz = tok("--z"), below = um.a > 0;
+  [um.x1, um.x2].forEach(x => B.dot(x, 0, cz, 8));
+  B.dot(um.d, um.e, tok("--curve"), 7);
+  B.tag([["S(", ink], [num(um.d), tok("--d")], ["|", ink], [num(um.e), tok("--e")], [")", ink]], B.X(um.d) + 12, B.Y(um.e) + (below ? 6 : -6), { base: below ? "top" : "bottom" });
+}
+$("umNew").addEventListener("click", umNew);
+$("umCheck").addEventListener("click", umCheck);
+$("umSolve").addEventListener("click", umSolve);
+window.__um = { get task() { return um; }, parseSp, parsePoly, parseNf }; // für Tests
+
+// ---------- 6 Musterbeispiele, eins pro Übergang ----------
+const UM_EX = {
+  "0-1": { sub: "Bestimme die Nullstellenform von y = " + A("2") + " · (x − " + D("1") + ")² − " + E("8") + ".", rows: [
+    { sec: "1. Nullstellen: y = 0 setzen" },
+    ["0", "= " + A("2") + " · (x − " + D("1") + ")² − " + E("8"), "", "| + 8"],
+    [E("8"), "= " + A("2") + " · (x − " + D("1") + ")²", "", "| : 2"],
+    [E("4"), "= (x − " + D("1") + ")²", "", "| √"],
+    ["±" + E("2"), "= x − " + D("1"), "", "| + 1"],
+    [D("1") + " ± " + E("2"), "= x"],
+    { sec: "2. Die zwei Nullstellen" },
+    ["x₁", "= " + D("1") + " − " + E("2") + " = " + Z("−1")],
+    ["x₂", "= " + D("1") + " + " + E("2") + " = " + Z("3")],
+    { sec: "3. Nullstellenform" },
+    ["y", "= " + A("2") + " · (x − (" + Z("−1") + ")) · (x − " + Z("3") + ")", "− (−1) = + 1"],
+    ["", "= " + res(A("2") + " · (x + " + Z("1") + ") · (x − " + Z("3") + ")")],
+  ] },
+  "0-2": { sub: "Bestimme die allgemeine Form von y = " + A("3") + " · (x − " + D("2") + ")² − " + E("5") + ".", rows: [
+    ["y", "= " + A("3") + " · (x − " + D("2") + ")² − " + E("5"), "binomische Formel"],
+    ["", "= " + A("3") + " · (x² − " + X("4x") + " + " + D("4") + ") − " + E("5"), "mal 3"],
+    ["", "= " + A("3x²") + " − " + X("12x") + " + " + D("12") + " − " + E("5"), "zusammenfassen"],
+    ["", "= " + res(A("3x²") + " − " + X("12x") + " + " + E("7"))],
+  ] },
+  "1-0": { sub: "Bestimme die Scheitelpunktform von y = " + A("2") + " · (x + " + Z("1") + ") · (x − " + Z("5") + ").", rows: [
+    { sec: "1. Nullstellen ablesen" },
+    ["x₁", "= " + Z("−1")],
+    ["x₂", "= " + Z("5")],
+    { sec: "2. Scheitel-x = Mitte der Nullstellen" },
+    ["d", "= (" + Z("−1") + " + " + Z("5") + ") : 2 = " + D("2")],
+    { sec: "3. Scheitel-y: d einsetzen" },
+    ["e", "= " + A("2") + " · (" + D("2") + " + " + Z("1") + ") · (" + D("2") + " − " + Z("5") + ")"],
+    ["", "= " + A("2") + " · 3 · (−3)"],
+    ["", "= " + E("−18")],
+    { sec: "4. Scheitelpunktform" },
+    ["y", "= " + res(A("2") + " · (x − " + D("2") + ")² − " + E("18"))],
+  ] },
+  "1-2": { sub: "Bestimme die allgemeine Form von y = " + A("−1") + " · (x − " + Z("2") + ") · (x + " + Z("4") + ").", rows: [
+    ["y", "= " + A("−1") + " · (x − " + Z("2") + ") · (x + " + Z("4") + ")", "jedes mit jedem"],
+    ["", "= " + A("−1") + " · (x² + " + X("4x") + " − " + X("2x") + " − " + E("8") + ")", "zusammenfassen"],
+    ["", "= " + A("−1") + " · (x² + " + X("2x") + " − " + E("8") + ")", "mal (−1)"],
+    ["", "= " + res(A("−x²") + " − " + X("2x") + " + " + E("8"))],
+  ] },
+  "2-0": { sub: "Bestimme die Scheitelpunktform von y = " + A("2") + "x² + " + X("8") + "x − " + E("10") + ".", rows: [
+    { sec: "1. Scheitel-x = −p/2" },
+    [A("2") + "x² + " + X("8") + "x − " + E("10"), "= 0", "", "| : 2"],
+    ["x² + " + D("4") + "x − 5", "= 0"],
+    ["d", "= −" + D("4") + "/2 = " + D("−2")],
+    { sec: "2. Scheitel-y: d einsetzen" },
+    ["e", "= " + A("2") + " · (" + D("−2") + ")² + " + X("8") + " · (" + D("−2") + ") − " + E("10")],
+    ["", "= 8 − 16 − 10"],
+    ["", "= " + E("−18")],
+    { sec: "3. Scheitelpunktform" },
+    ["y", "= " + A("2") + " · (x − (" + D("−2") + "))² − " + E("18"), "− (−2) = + 2"],
+    ["", "= " + res(A("2") + " · (x + " + D("2") + ")² − " + E("18"))],
+  ] },
+  "2-1": { sub: "Bestimme die Nullstellenform von y = " + A("−")+ "x² + " + X("2") + "x + " + E("8") + ".", rows: [
+    { sec: "1. Normalform herstellen" },
+    [A("−") + "x² + " + X("2") + "x + " + E("8"), "= 0", "", "| : (−1)"],
+    ["x² − " + D("2") + "x − 8", "= 0"],
+    { sec: "2. pq-Formel" },
+    ["x", "= −" + D("p") + "/2 ± √((" + D("p") + "/2)² − q)", "einsetzen"],
+    ["", "= −(" + D("−2") + ")/2 ± √((" + D("−2") + "/2)² − (−8))", "ausrechnen"],
+    ["", "= " + D("1") + " ± " + E("√") + "(" + E("1") + " + " + E("8") + ")"],
+    ["", "= " + D("1") + " ± " + E("√9")],
+    ["", "= " + D("1") + " ± " + E("3")],
+    { sec: "3. Die zwei Nullstellen" },
+    ["x₁", "= " + D("1") + " − " + E("3") + " = " + Z("−2")],
+    ["x₂", "= " + D("1") + " + " + E("3") + " = " + Z("4")],
+    { sec: "4. Nullstellenform" },
+    ["y", "= " + A("−1") + " · (x − (" + Z("−2") + ")) · (x − " + Z("4") + ")", "− (−2) = + 2"],
+    ["", "= " + res(A("−") + "(x + " + Z("2") + ") · (x − " + Z("4") + ")")],
+  ] },
+};
+const UM_SHORT = ["Scheitelpunktform", "Nullstellenform", "allgemeine Form"];
+$("umPick").innerHTML = ["0-1", "0-2", "1-0", "1-2", "2-0", "2-1"].map(k =>
+  `<button type="button" data-k="${k}" aria-pressed="false">${UM_SHORT[k[0]]} → ${UM_SHORT[k[2]]}</button>`).join("");
+let umExKey = false;
+function umShowEx(k) {
+  const E = UM_EX[k];
+  $("umPick").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  $("umExSub").innerHTML = E.sub; $("umExBody").innerHTML = exRender(E);
+  document.querySelector(".umexbox").scrollTop = 0;
+}
+function umOpenEx(from, to, e) {
+  umExKey = !!e && e.detail === 0;
+  umShowEx(from + "-" + to); $("umWin").hidden = false; $("umExOk").focus({ preventScroll: true });
+}
+function umCloseEx() { $("umWin").hidden = true; if (document.activeElement) document.activeElement.blur(); }
+$("umPick").addEventListener("click", e => { const b = e.target.closest("button"); if (b) umShowEx(b.dataset.k); });
+[$("umExOk"), $("umExClose")].forEach(b => b.addEventListener("click", umCloseEx));
+$("umWin").addEventListener("click", e => { if (e.target.id === "umWin") umCloseEx(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("umWin").hidden) umCloseEx(); });
+
 /* ---------- Anbindung an das gemeinsame Gerüst ---------- */
 const EXPLORE = {
-  draw: { pq: drawPq, forms: drawForms, sp: () => { fitVertex(); drawSp(); } },
-  canvases: ["cPq", "cForms", "cSp"],
-  init() { updPq(); updForms(); updSp(); },
+  draw: { pq: drawPq, forms: drawForms, sp: () => { fitVertex(); drawSp(); }, um: drawUm },
+  canvases: ["cPq", "cForms", "cSp", "cUm"],
+  init() { updPq(); updForms(); updSp(); umNew(); },
   quiz: { tab: "sp", on: () => spMode === "quiz", start: () => setSpMode("quiz") },
   fontsReady: fitVertex,
 };

@@ -514,7 +514,8 @@ const inp = k => `<input class="in" data-k="${k}" inputmode="decimal" autocomple
 // ---------- Koordinatensystem ----------
 class Board {
   // R = halbe Breite in Einheiten; cx, cy = Mitte des Ausschnitts (Standard: Ursprung)
-  constructor(canvas, R = 8, cx = 0, cy = 0) { this.c = canvas; this.R = R; this.cx = cx; this.cy = cy; this.lab = 1; }
+  // grid = false: nur Achsen mit Strichen, ohne Raster
+  constructor(canvas, R = 8, cx = 0, cy = 0) { this.c = canvas; this.R = R; this.cx = cx; this.cy = cy; this.lab = 1; this.grid = true; }
   begin() {
     const c = this.c, r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
@@ -527,6 +528,7 @@ class Board {
     const x0 = this.cx - R, x1 = this.cx + R, y0 = this.cy - R, y1 = this.cy + R;
     ctx.clearRect(0, 0, this.w, this.h); ctx.setLineDash([]);
     ctx.lineWidth = 1;
+    if (this.grid) {
     for (let i = Math.ceil(x0); i <= x1; i++) {
       ctx.strokeStyle = i % 5 ? tok("--grid") : tok("--grid-strong");
       ctx.beginPath(); ctx.moveTo(X(i), Y(y0)); ctx.lineTo(X(i), Y(y1)); ctx.stroke();
@@ -535,10 +537,17 @@ class Board {
       ctx.strokeStyle = i % 5 ? tok("--grid") : tok("--grid-strong");
       ctx.beginPath(); ctx.moveTo(X(x0), Y(i)); ctx.lineTo(X(x1), Y(i)); ctx.stroke();
     }
+    }
     const ink = tok("--ink"), muted = tok("--muted");
     ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(X(x0), Y(0)); ctx.lineTo(X(x1), Y(0)); ctx.moveTo(X(0), Y(y0)); ctx.lineTo(X(0), Y(y1)); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(X(x1) + 2, Y(0)); ctx.lineTo(X(x1) - 7, Y(0) - 4); ctx.lineTo(X(x1) - 7, Y(0) + 4); ctx.fill();
+    if (!this.grid) {
+      ctx.beginPath();
+      for (let i = Math.ceil(x0); i <= x1; i++) if (i) { ctx.moveTo(X(i), Y(0) - 4); ctx.lineTo(X(i), Y(0) + 4); }
+      for (let i = Math.ceil(y0); i <= y1; i++) if (i) { ctx.moveTo(X(0) - 4, Y(i)); ctx.lineTo(X(0) + 4, Y(i)); }
+      ctx.stroke();
+    }
     ctx.beginPath(); ctx.moveTo(X(0), Y(y1) - 2); ctx.lineTo(X(0) - 4, Y(y1) + 7); ctx.lineTo(X(0) + 4, Y(y1) + 7); ctx.fill();
     ctx.font = `12px ${tok("--body")}`; ctx.fillStyle = muted;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
