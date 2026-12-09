@@ -1281,7 +1281,7 @@ function umSolve() {
   umDone = true; $("umFb").textContent = ""; drawUm();
 }
 function drawUm() {
-  const B = bU; B.grid = umDone; B.begin();
+  const B = bU; B.grid = umDone; B.lab = umDone ? 2 : Infinity; B.begin(); // ohne Zahlen, bis gelöst
   if (!um) return;
   B.curve(x => um.a * (x - um.x1) * (x - um.x2), tok("--curve"), 3.5);
   if (!umDone) return;
