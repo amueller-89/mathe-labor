@@ -40,7 +40,12 @@ const assert=require("node:assert/strict");
       const factor=x=>x===0?"x":"(x"+(x>0?"-":"+")+Math.abs(x)+")";
       const directions=new Set();
       for(let i=0;i<180;i++){
+        if(i && i%12===0){
+          el("trReset").click();el("trReset").click();
+          document.querySelector("#levels button:nth-child(2)").click();
+        }
         const t=__lab.task;
+        check((__lab.prog().byType[t.direction]||0)<2,"Richtung schon fertig");
         const given=el("trTask").textContent;
         const v=[__um.parseSp,__um.parseNf,__um.parsePoly][t.from](given);
         check(v && t.from!==t.to,"Ausgangsform "+given);
@@ -54,7 +59,7 @@ const assert=require("node:assert/strict");
           for(let x=-10;x<=10;x++) if(f(x)===0) xs.push(x);
           if (!xs.length) {
             el("trAnswer").querySelector("[data-k=none]").click();el("trCheck").click();
-            check(t.state==="done" && __lab.prog().c[1]===i+1,"keine Nullstellen");
+            check(t.state==="done" && __lab.prog().c[1]===i%12+1,"keine Nullstellen");
             el("trNext").click();continue;
           }
           if (xs.length===1) xs.push(xs[0]);
@@ -66,10 +71,13 @@ const assert=require("node:assert/strict");
           for(const [k,v] of Object.entries(values))put(k,v);
         }
         el("trCheck").click();
-        check(t.state==="done" && __lab.prog().c[1]===i+1,"Antwort "+given);
+        check(t.state==="done" && __lab.prog().c[1]===i%12+1,"Antwort "+given);
         el("trNext").click();
       }
     });
+    assert.deepEqual(Object.values(await p.evaluate(()=>__lab.prog().byType)),[2,2,2,2,2,2]);
+    assert.equal(await p.evaluate(()=>__lab.task.l),2);
+    assert(await p.locator("#levels button:nth-child(2)").isDisabled());
     await p.click("#levels button:nth-child(3)");
     await p.evaluate(()=>{
       const t=__lab.task;

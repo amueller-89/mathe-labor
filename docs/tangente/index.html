@@ -524,7 +524,7 @@ const sess = {
   del() { try { sessionStorage.removeItem(SESS); } catch (_) {} },
 };
 const call = (fn, ...args) => window.LABOR_API
-  ? fetch(window.LABOR_API, { method: "POST", body: JSON.stringify({ fn, args }) })
+  ? fetch(window.LABOR_API, { method: "POST", keepalive: LAB==="parabel" && fn==="ping", body: JSON.stringify({ fn, args }) })
       .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; })
   : new Promise((res, rej) => {
       try { google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args); }
@@ -544,6 +544,7 @@ window.LAB_ADMIN = {
   tabOk,
   prog: null,
   changed: () => { clearTimeout(debounce); debounce = setTimeout(ping, 2000); },
+  flushProgress() { clearTimeout(debounce); ping(); },
   proLocked() {
     let t = document.querySelector(".proToast");
     if (!t) { t = document.createElement("div"); t.className = "proToast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
@@ -596,7 +597,7 @@ function snap() {
   const p = L.prog(), q = L.pro();
   return {
     tab: L.current(),
-    prog: { schema: p.schema, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
+    prog: { schema: p.schema, byType: p.byType, prior: p.prior, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
     pro: { i: q.i, score: q.score, errs: (q.errs || []).map(x => x || 0), n: L.PRO_N, answered: !!q.answered, done: !$("proDone").hidden },
   };
 }
@@ -615,7 +616,7 @@ async function ping() {
       const neu = (r.tabs || []).filter(t => allowed.indexOf(t) < 0).map(tabName), msgs = [];
       if (neu.length) msgs.push("Neu freigeschaltet: " + neu.join(", "));
       if (r.alle && !alle) msgs.push("Für dich ist jetzt alles freigeschaltet");
-      if ((r.need || 3) < need) msgs.push("Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
+      if ((r.need || 3) < need) msgs.push(LAB==="parabel" ? "Neues Ziel für Stufen 1, 3 und 4: " + (r.need || 3) : "Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
       allowed = r.tabs || []; alle = !!r.alle; need = r.need || 3; apply();
       if (msgs.length) unlockToast(msgs);
     }

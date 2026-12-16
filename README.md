@@ -40,10 +40,10 @@ Erzeugte Dateien nie von Hand ändern, sie werden überschrieben.
 | `Scheitelpunktform.html` | 9 | ältere Einzeldatei, nicht Teil des Builds |
 
 Jede Datei ist eigenständig und läuft ohne Server direkt im Browser.
-Im Rechentrainer schalten 3 richtige Aufgaben die nächste Stufe frei. Danach öffnet sich der Profi-Tab mit Multiple-Choice-Verständnisfragen.
+Im Rechentrainer schalten standardmäßig 3 richtige Aufgaben die nächste Stufe frei. Für die Darstellungsformen im Parabellabor gilt ein festes Ziel von 6 × 2. Danach öffnet sich der Profi-Tab mit Multiple-Choice-Verständnisfragen.
 Mit `#alle` am Ende der Adresse sind alle Stufen und der Profi-Tab sofort offen (für die Lehrkraft).
 
-Im Parabellabor beginnt der Rechentrainer mit der Skizze. In Stufe 2 wechseln die sechs Umrechnungen zwischen allgemeiner Form, Scheitelpunktform und Nullstellenform in zufälliger Reihenfolge. Stufe 3 führt mit Skizze bis zu den Schnittpunkten. In Stufe 4 ist nur die Lösungsmenge gefragt. Nach dem Build prüfen `node adminpanel/tests/formen.js` und `node adminpanel/tests/gleichung.js` die vier Stufen.
+Im Parabellabor beginnt der Rechentrainer mit der Skizze. In Stufe 2 wechseln die sechs Umrechnungen zwischen allgemeiner Form, Scheitelpunktform und Nullstellenform in zufälliger Reihenfolge. Jede Richtung entfällt nach zwei richtigen Lösungen. Gesamtstände ohne Richtungsangabe bleiben separat gespeichert. Stufe 3 führt mit Skizze bis zu den Schnittpunkten. In Stufe 4 ist nur die Lösungsmenge gefragt. Nach dem Build prüfen `node adminpanel/tests/formen.js` und `node adminpanel/tests/gleichung.js` die vier Stufen. Mit einem eigenen Mockserver auf Port 8783 prüft `node adminpanel/tests/umrechnungen.js` alle fünf Admin-Ziele und die Speicherung der sechs Punktpaare.
 
 ## Neues Labor anlegen
 

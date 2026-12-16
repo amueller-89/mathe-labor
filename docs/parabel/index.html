@@ -243,6 +243,15 @@ footer{font-size:13px;color:var(--muted)}
 .exg:has(.sec):has(msqrt):has(mfrac){row-gap:9px}
 .exg:has(.sec):has(msqrt):has(mfrac) .sec{margin:4px 0 0}
 .exg .op{display:block}
+
+#levels .finished:disabled{opacity:1;cursor:default}
+#levels .lvl:nth-child(2) .dots{font-weight:700;letter-spacing:normal;font-variant-numeric:tabular-nums}
+#formProgress:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;gap:4px 14px;margin:-4px 0 16px}
+.formPair{display:grid;grid-template-columns:1fr auto;align-items:center;padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;color:var(--muted)}
+.formPair.active{color:var(--ink);border-color:var(--curve);background:var(--surface);font-weight:700}
+.formPair .dots{font-size:16px;letter-spacing:3px;white-space:nowrap}
+@media(max-width:1050px){#formProgress:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:row}}
+@media(max-width:720px){#formProgress:not([hidden]){grid-template-columns:minmax(0,1fr);gap:2px}.formPair{padding:2px 6px;font-size:13px}}
 #mainTabs button.locked{opacity:.55}
 #mainTabs button.locked::before{content:"\1F512\00A0"}
 .proToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:12px 18px;box-shadow:0 12px 40px rgb(0 0 0 / .4);max-width:calc(100vw - 32px);text-align:center}
@@ -448,7 +457,7 @@ footer{font-size:13px;color:var(--muted)}
 
   <!-- ================= 5 RECHENTRAINER ================= -->
   <section id="tab-train" class="tab" hidden>
-    <p class="lede" style="margin-bottom:12px"><span class="needN">3</span> richtige Aufgaben schalten die nächste Stufe frei.</p>
+    <p class="lede" style="margin-bottom:12px">Für Stufe 2 brauchst du zwei richtige Lösungen je Umrechnung, sonst <span class="needN">3</span> pro Stufe.</p>
     <div class="levels" id="levels" style="margin-bottom:16px"></div>
     <div class="stage">
       <section>
@@ -589,7 +598,7 @@ const sess = {
   del() { try { sessionStorage.removeItem(SESS); } catch (_) {} },
 };
 const call = (fn, ...args) => window.LABOR_API
-  ? fetch(window.LABOR_API, { method: "POST", body: JSON.stringify({ fn, args }) })
+  ? fetch(window.LABOR_API, { method: "POST", keepalive: LAB==="parabel" && fn==="ping", body: JSON.stringify({ fn, args }) })
       .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; })
   : new Promise((res, rej) => {
       try { google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args); }
@@ -609,6 +618,7 @@ window.LAB_ADMIN = {
   tabOk,
   prog: null,
   changed: () => { clearTimeout(debounce); debounce = setTimeout(ping, 2000); },
+  flushProgress() { clearTimeout(debounce); ping(); },
   proLocked() {
     let t = document.querySelector(".proToast");
     if (!t) { t = document.createElement("div"); t.className = "proToast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
@@ -661,7 +671,7 @@ function snap() {
   const p = L.prog(), q = L.pro();
   return {
     tab: L.current(),
-    prog: { schema: p.schema, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
+    prog: { schema: p.schema, byType: p.byType, prior: p.prior, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
     pro: { i: q.i, score: q.score, errs: (q.errs || []).map(x => x || 0), n: L.PRO_N, answered: !!q.answered, done: !$("proDone").hidden },
   };
 }
@@ -680,7 +690,7 @@ async function ping() {
       const neu = (r.tabs || []).filter(t => allowed.indexOf(t) < 0).map(tabName), msgs = [];
       if (neu.length) msgs.push("Neu freigeschaltet: " + neu.join(", "));
       if (r.alle && !alle) msgs.push("Für dich ist jetzt alles freigeschaltet");
-      if ((r.need || 3) < need) msgs.push("Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
+      if ((r.need || 3) < need) msgs.push(LAB==="parabel" ? "Neues Ziel für Stufen 1, 3 und 4: " + (r.need || 3) : "Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
       allowed = r.tabs || []; alle = !!r.alle; need = r.need || 3; apply();
       if (msgs.length) unlockToast(msgs);
     }
@@ -725,7 +735,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <script>
 window.__startLab = () => {
 "use strict";
-const LAB = {"id": "parabel", "title": "Parabel-Labor", "thema": "Quadratische Funktionen", "reihe": 2, "schema": 2, "klasse": "OIIIa", "icon": "M8 4Q17 34 26 4", "tabs": [{"id": "sp", "label": "Scheitelpunktform", "slug": "scheitelpunktform"}, {"id": "forms", "label": "Drei Formen", "slug": "drei-formen"}, {"id": "pq", "label": "pq-Formel", "slug": "pq-formel"}, {"id": "um", "label": "Umrechnen", "slug": "umrechnen"}], "weiterleitungen": ["gleichung", "gleichungsolo"], "lede": "<span class=\"needN\">3</span> richtige Aufgaben schalten die nächste Stufe frei.", "skizze": "Parabel", "win": "Du kannst Parabeln umformen, Schnittpunkte bestimmen und quadratische Gleichungen lösen.", "profi": "Parabel-Profi!", "weiter": {"maxFehler": 10, "gut": {"id": "tangenten", "title": "Tangenten-Labor"}, "ueben": {"id": "binomi", "title": "Binomi-Labor", "text": "Oder übe die binomischen Formeln und Termumformungen im Binomi-Labor."}, "auch": {"id": "geraden", "title": "Geraden-Labor", "text": "Oder wiederhole den Stoff der 8. Klasse im Geraden-Labor."}}, "file": "Parabel", "pfad": "parabel"};
+const LAB = {"id": "parabel", "title": "Parabel-Labor", "thema": "Quadratische Funktionen", "reihe": 2, "schema": 3, "klasse": "OIIIa", "icon": "M8 4Q17 34 26 4", "tabs": [{"id": "sp", "label": "Scheitelpunktform", "slug": "scheitelpunktform"}, {"id": "forms", "label": "Drei Formen", "slug": "drei-formen"}, {"id": "pq", "label": "pq-Formel", "slug": "pq-formel"}, {"id": "um", "label": "Umrechnen", "slug": "umrechnen"}], "weiterleitungen": ["gleichung", "gleichungsolo"], "lede": "Für Stufe 2 brauchst du zwei richtige Lösungen je Umrechnung, sonst <span class=\"needN\">3</span> pro Stufe.", "skizze": "Parabel", "win": "Du kannst Parabeln umformen, Schnittpunkte bestimmen und quadratische Gleichungen lösen.", "profi": "Parabel-Profi!", "weiter": {"maxFehler": 10, "gut": {"id": "tangenten", "title": "Tangenten-Labor"}, "ueben": {"id": "binomi", "title": "Binomi-Labor", "text": "Oder übe die binomischen Formeln und Termumformungen im Binomi-Labor."}, "auch": {"id": "geraden", "title": "Geraden-Labor", "text": "Oder wiederhole den Stoff der 8. Klasse im Geraden-Labor."}}, "file": "Parabel", "pfad": "parabel"};
 const PFADE = {"binomi": "binomi", "geraden": "gerade", "parabel": "parabel", "tangenten": "tangente"};
 /* Geteilter Kern aller Labore: kleine Helfer, Koordinatensystem, Zahlen einlesen.
    Wird vom Build (build.py) zusammen mit dem Code des Labors in eine Datei kopiert. */
@@ -1171,9 +1181,10 @@ $("spTabs").querySelectorAll("button").forEach(b => b.addEventListener("click", 
    4 RECHENTRAINER: Stufen, Aufgaben, Skizze
    ============================================================= */
 
+const formQuota = { types:["0-1","0-2","1-0","1-2","2-0","2-1"], each:2 };
 const LEVELS = [
   { t: "Stufe 1", s: "Gleichung aus der Skizze" },
-  { t: "Stufe 2", s: "Darstellungsformen" },
+  { t: "Stufe 2", s: "Darstellungsformen", quota:formQuota },
   { t: "Stufe 3", s: "Schnittpunkte bestimmen" },
   { t: "Stufe 4", s: "Lösungsmenge bestimmen" },
 ];
@@ -1242,10 +1253,27 @@ function nullTask(given,k,p,q,roots) {
 }
 
 // 0 Scheitelpunktform, 1 Nullstellenform, 2 allgemeine Form (wie beim Umrechnen).
+const formProgress = document.createElement("div");
+formProgress.id = "formProgress";
+formProgress.hidden = true;
+$("levels").after(formProgress);
+function drawFormProgress() {
+  formProgress.hidden = !task || task.l!==1;
+  if (formProgress.hidden) return;
+  formProgress.innerHTML = formQuota.types.map(k=>{
+    const n=prog.byType[k] || 0, [a,b]=k.split("-");
+    const active=task.direction===k;
+    return `<div class="formPair${active?" active":""}" data-direction="${k}">
+      <span>${UM_SHORT[a]} → ${UM_SHORT[b]}</span>
+      <span class="dots" aria-label="${n} von 2">${"●".repeat(n)}${"○".repeat(formQuota.each-n)}</span></div>`;
+  }).join("");
+}
 const directions = [];
+let lastProgress;
 function conversion() {
+  if (lastProgress!==prog) { directions.length=0; lastProgress=prog; }
   if (!directions.length) {
-    const keys = Object.keys(conversionExamples);
+    const keys = formQuota.types.filter(k=>(prog.byType[k] || 0)<formQuota.each);
     directions.push(...shuffle(keys.length).map(i=>keys[i]));
     if (task && directions.at(-1)===task.direction) directions.reverse();
   }
@@ -1295,6 +1323,7 @@ function makeTask(l) {
 }
 
 function drawTrain() {
+  drawFormProgress();
   if (task && task.l >= 2) return equations.draw();
   const B = bTrain; B.begin(); if (!task) return;
   const reveal = task.state !== "open" || task.phase === 2; // richtige Skizze erst nach richtiger Antwort oder „Lösung zeigen“, sonst könnte man ablesen
@@ -1897,14 +1926,19 @@ $("umWin").addEventListener("click", e => { if (e.target.id === "umWin") umClose
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("umWin").hidden) umCloseEx(); });
 
 /* ---------- Anbindung an das gemeinsame Gerüst ---------- */
-// Altes Schema: drei Umrechnungen, Skizze, ggf. Schnittpunkte und Lösungsmenge.
+// Vor Schema 2 hatten drei Richtungen eigene Zähler. Schema 2 speicherte
+// nur eine Summe, die ohne Typnachweise nicht auf die sechs Paare verteilt wird.
 function migrateProgress(old) {
-  if (old.schema===2) return old;
-  const merge = ([a=0,b=0,c=0,d=0,e=0,f=0]=[]) => [d,a+b+c,e,f];
-  const level = i => [1,1,1,0,2,3][i] ?? 0;
-  const c=merge(old.c);
-  const unl=Math.max(old.unl>=4 ? level(old.unl) : 0, c[1] || old.unl>0 ? 1 : 0);
-  return {...old,schema:2,c,f:merge(old.f),lvl:Math.min(level(old.lvl),unl),unl};
+  if (old.schema===3) return old;
+  const separate=old.schema!==2;
+  const merge=([a=0,b=0,c=0,d=0,e=0,f=0]=[])=>[d,a+b+c,e,f];
+  const c=separate ? merge(old.c) : old.c.slice();
+  const byType={};
+  if (separate) ["0-2","1-2","2-1"].forEach((k,i)=>byType[k]=Math.min(2,old.c[i] || 0));
+  const prior=c[1]-Object.values(byType).reduce((a,b)=>a+b,0);
+  const unl=old.unl || c[1] ? 1 : 0;
+  const lvl=separate ? (old.lvl===3 ? 0 : 1) : old.lvl;
+  return {...old,schema:3,byType,prior,c,f:separate ? merge(old.f) : old.f,lvl:Math.min(lvl || 0,unl),unl,won:false};
 }
 
 const EXPLORE = {
@@ -1926,11 +1960,28 @@ const EXPLORE = {
    ============================================================= */
 // Richtige Aufgaben je Stufe: in der Version mit Anmeldung stellt das die Lehrkraft im Adminpanel ein
 const need = () => (ADMIN && ADMIN.need && ADMIN.need()) || 3, KEY = LAB.id + "-labor-v1";
-const NL = LEVELS.length, freshProg = () => ({ schema: LAB.schema, c: LEVELS.map(() => 0), f: LEVELS.map(() => 0), unl: 0, lvl: 0, won: false });
+const NL = LEVELS.length, freshProg = () => ({ schema: LAB.schema, byType: LEVELS.some(l=>l.quota) ? {} : undefined, c: LEVELS.map(() => 0), f: LEVELS.map(() => 0), unl: 0, lvl: 0, won: false });
+// Einzelne Stufen haben feste Ziele je Aufgabentyp, unabhängig von need().
+function levelTarget(i) {
+  const q = LEVELS[i].quota;
+  return q ? q.types.length * q.each : need();
+}
+function levelComplete(i) { return prog.c[i] >= levelTarget(i); }
+function countTypes(i) {
+  const q = LEVELS[i].quota;
+  prog.c[i] = q.types.reduce((n,k) => n + (prog.byType[k] || 0), 0);
+}
 let prog = freshProg();
 try { const s = ADMIN ? ADMIN.prog : JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.c)) prog = Object.assign(prog, EXPLORE.migrateProgress ? EXPLORE.migrateProgress(s) : s); } catch (_) {}
 // Stufenzahl geändert (gespeicherter Stand passt nicht): auf die aktuelle Zahl Stufen bringen
 ["c", "f"].forEach(k => { prog[k] = LEVELS.map((_, i) => prog[k][i] || 0); });
+LEVELS.forEach((level,i) => {
+  if (!level.quota) return;
+  const {types,each} = level.quota;
+  prog.byType = Object.fromEntries(types.map(k => [k, clamp(Math.floor(prog.byType?.[k]) || 0, 0, each)]));
+  countTypes(i);
+  if (!levelComplete(i)) { prog.unl = Math.min(prog.unl,i); prog.won = false; }
+});
 if (prog.unl > NL - 1) prog.unl = NL - 1; if (prog.lvl > NL - 1) prog.lvl = 0;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (_) {} changed(); };
 const bTrain = new Board($("cTrain"));
@@ -1940,24 +1991,34 @@ function renderLevels() {
   const N = need();
   // Wurde die Zahl gesenkt: was jetzt reicht, wird freigeschaltet (gesperrt wird nie wieder)
   let up = false;
-  while (prog.unl < NL - 1 && prog.c[prog.unl] >= N) { prog.unl++; up = true; }
-  if (!prog.won && prog.c.every(c => c >= N)) { prog.won = true; up = true; setTimeout(showWin, 500); }
+  while (prog.unl < NL - 1 && levelComplete(prog.unl)) { prog.unl++; up = true; }
+  if (!prog.won && LEVELS.every((_,i)=>levelComplete(i))) { prog.won = true; up = true; setTimeout(showWin, 500); }
   if (up) save();
   document.querySelectorAll(".needN").forEach(e => e.textContent = N);
   const box = $("levels"); box.innerHTML = "";
   LEVELS.forEach((L, i) => {
     const b = document.createElement("button"); b.className = "lvl";
     const open = allOpen() || i <= prog.unl;
-    b.disabled = !open; b.setAttribute("aria-pressed", i === prog.lvl);
-    const n = Math.min(prog.c[i], N);
-    b.innerHTML = `<span class="t">${open ? "" : "🔒 "}${L.t}</span><span class="s">${L.s}</span><span class="dots">${"●".repeat(n)}${"○".repeat(N - n)}</span>`;
+    const finished = L.quota && levelComplete(i);
+    b.disabled = !open || !!finished;
+    if (finished) b.classList.add("finished");
+    b.setAttribute("aria-pressed", i === prog.lvl);
+    const n = Math.min(prog.c[i], levelTarget(i));
+    const dots = L.quota ? (finished ? "✓ " : "") + n + " / " + levelTarget(i) : "●".repeat(n) + "○".repeat(N - n);
+    b.innerHTML = `<span class="t">${open ? "" : "🔒 "}${L.t}</span><span class="s">${L.s}</span><span class="dots">${dots}</span>`;
     b.addEventListener("click", () => { prog.lvl = i; save(); renderLevels(); newTask(); });
     box.appendChild(b);
   });
-  $("trProg").innerHTML = LEVELS.map((L, i) => `<span>${L.t}</span><span class="muted">${L.s}</span><span><b>${prog.c[i]}</b> richtig${prog.f[i] ? ` · ${prog.f[i]} ${prog.f[i] === 1 ? "Fehlversuch" : "Fehlversuche"}` : ""}</span>`).join("");
+  $("trProg").innerHTML = LEVELS.map((L, i) => `<span>${L.t}</span><span class="muted">${L.s}</span><span><b>${prog.c[i]}${L.quota ? " / " + levelTarget(i) : ""}</b> richtig${prog.f[i] ? ` · ${prog.f[i]} ${prog.f[i] === 1 ? "Fehlversuch" : "Fehlversuche"}` : ""}</span>`).join("");
   updProTab();
 }
 function newTask() {
+  // Nach dem letzten Punkt gibt es keine weitere Aufgabe desselben Typs.
+  if (LEVELS[prog.lvl].quota && levelComplete(prog.lvl)) {
+    prog.lvl = Math.min(prog.lvl+1,NL-1);
+    save(); renderLevels();
+  }
+  $("trNext").textContent = "Nächste Aufgabe";
   task = makeTask(prog.lvl); task.state = "open"; task.guess = null;
   $("trTitle").textContent = LEVELS[task.l].t + ": " + task.title;
   $("trTask").innerHTML = task.task; $("trTask").hidden = !task.task;
@@ -1982,12 +2043,25 @@ function checkTask() {
     task.guess = g;
   }
   if (ok) {
-    task.state = "done"; prog.c[task.l]++;
+    task.state = "done";
+    const q = LEVELS[task.l].quota;
+    if (q) {
+      const k = task.direction;
+      prog.byType[k] = Math.min(q.each, (prog.byType[k] || 0) + 1);
+      countTypes(task.l);
+    } else prog.c[task.l]++;
     let msg = pick(["Richtig!", "Stark!", "Genau!", "Sauber gerechnet!"]);
-    if (prog.c[task.l] >= need() && task.l < NL - 1 && prog.unl <= task.l) { prog.unl = task.l + 1; msg = `Richtig! ${LEVELS[task.l + 1].t} ist jetzt frei.`; }
+    if (levelComplete(task.l) && task.l < NL-1) {
+      const next = LEVELS[task.l+1].t;
+      if (q) $("trNext").textContent = "Weiter zu " + next;
+      if (prog.unl <= task.l && !LEVELS.some((L,i)=>i<task.l && L.quota && !levelComplete(i))) {
+        prog.unl = task.l+1;
+        msg = `Richtig! ${next} ist jetzt frei.`;
+      }
+    }
     fb.className = "feedback ok"; fb.textContent = msg;
     $("trCheck").disabled = true; $("trShow").disabled = true; $("trNext").focus();
-    if (!prog.won && prog.c.every(c => c >= need())) { prog.won = true; save(); updProTab(); setTimeout(showWin, 500); }
+    if (!prog.won && LEVELS.every((_,i)=>levelComplete(i))) { prog.won = true; save(); updProTab(); setTimeout(showWin, 500); }
   } else {
     // Dieselbe falsche Antwort nochmal prüfen (z. B. Enter mehrfach gedrückt) zählt nicht als neuer Fehlversuch
     const sig = JSON.stringify(Object.values(F).map(el => el.type === "checkbox" ? el.checked : el.value.trim()));
@@ -1997,6 +2071,7 @@ function checkTask() {
     const m = task.failMsg && task.failMsg(); if (m) fb.textContent = m;
   }
   save(); renderLevels(); drawTrain();
+  if (ok && LEVELS[task.l].quota && ADMIN) ADMIN.flushProgress();
 }
 function showSolution() {
   if (!task || task.state !== "open") return;

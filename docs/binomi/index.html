@@ -353,7 +353,7 @@ const sess = {
   del() { try { sessionStorage.removeItem(SESS); } catch (_) {} },
 };
 const call = (fn, ...args) => window.LABOR_API
-  ? fetch(window.LABOR_API, { method: "POST", body: JSON.stringify({ fn, args }) })
+  ? fetch(window.LABOR_API, { method: "POST", keepalive: LAB==="parabel" && fn==="ping", body: JSON.stringify({ fn, args }) })
       .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; })
   : new Promise((res, rej) => {
       try { google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args); }
@@ -373,6 +373,7 @@ window.LAB_ADMIN = {
   tabOk,
   prog: null,
   changed: () => { clearTimeout(debounce); debounce = setTimeout(ping, 2000); },
+  flushProgress() { clearTimeout(debounce); ping(); },
   proLocked() {
     let t = document.querySelector(".proToast");
     if (!t) { t = document.createElement("div"); t.className = "proToast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
@@ -425,7 +426,7 @@ function snap() {
   const p = L.prog(), q = L.pro();
   return {
     tab: L.current(),
-    prog: { schema: p.schema, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
+    prog: { schema: p.schema, byType: p.byType, prior: p.prior, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
     pro: { i: q.i, score: q.score, errs: (q.errs || []).map(x => x || 0), n: L.PRO_N, answered: !!q.answered, done: !$("proDone").hidden },
   };
 }
@@ -444,7 +445,7 @@ async function ping() {
       const neu = (r.tabs || []).filter(t => allowed.indexOf(t) < 0).map(tabName), msgs = [];
       if (neu.length) msgs.push("Neu freigeschaltet: " + neu.join(", "));
       if (r.alle && !alle) msgs.push("Für dich ist jetzt alles freigeschaltet");
-      if ((r.need || 3) < need) msgs.push("Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
+      if ((r.need || 3) < need) msgs.push(LAB==="parabel" ? "Neues Ziel für Stufen 1, 3 und 4: " + (r.need || 3) : "Jetzt reichen " + (r.need || 3) + " richtige Aufgaben je Stufe");
       allowed = r.tabs || []; alle = !!r.alle; need = r.need || 3; apply();
       if (msgs.length) unlockToast(msgs);
     }
@@ -833,11 +834,28 @@ const EXPLORE = { draw: {}, canvases: [], init() {} };
    ============================================================= */
 // Richtige Aufgaben je Stufe: in der Version mit Anmeldung stellt das die Lehrkraft im Adminpanel ein
 const need = () => (ADMIN && ADMIN.need && ADMIN.need()) || 3, KEY = LAB.id + "-labor-v1";
-const NL = LEVELS.length, freshProg = () => ({ schema: LAB.schema, c: LEVELS.map(() => 0), f: LEVELS.map(() => 0), unl: 0, lvl: 0, won: false });
+const NL = LEVELS.length, freshProg = () => ({ schema: LAB.schema, byType: LEVELS.some(l=>l.quota) ? {} : undefined, c: LEVELS.map(() => 0), f: LEVELS.map(() => 0), unl: 0, lvl: 0, won: false });
+// Einzelne Stufen haben feste Ziele je Aufgabentyp, unabhängig von need().
+function levelTarget(i) {
+  const q = LEVELS[i].quota;
+  return q ? q.types.length * q.each : need();
+}
+function levelComplete(i) { return prog.c[i] >= levelTarget(i); }
+function countTypes(i) {
+  const q = LEVELS[i].quota;
+  prog.c[i] = q.types.reduce((n,k) => n + (prog.byType[k] || 0), 0);
+}
 let prog = freshProg();
 try { const s = ADMIN ? ADMIN.prog : JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.c)) prog = Object.assign(prog, EXPLORE.migrateProgress ? EXPLORE.migrateProgress(s) : s); } catch (_) {}
 // Stufenzahl geändert (gespeicherter Stand passt nicht): auf die aktuelle Zahl Stufen bringen
 ["c", "f"].forEach(k => { prog[k] = LEVELS.map((_, i) => prog[k][i] || 0); });
+LEVELS.forEach((level,i) => {
+  if (!level.quota) return;
+  const {types,each} = level.quota;
+  prog.byType = Object.fromEntries(types.map(k => [k, clamp(Math.floor(prog.byType?.[k]) || 0, 0, each)]));
+  countTypes(i);
+  if (!levelComplete(i)) { prog.unl = Math.min(prog.unl,i); prog.won = false; }
+});
 if (prog.unl > NL - 1) prog.unl = NL - 1; if (prog.lvl > NL - 1) prog.lvl = 0;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (_) {} changed(); };
 const bTrain = new Board($("cTrain"));
@@ -847,24 +865,34 @@ function renderLevels() {
   const N = need();
   // Wurde die Zahl gesenkt: was jetzt reicht, wird freigeschaltet (gesperrt wird nie wieder)
   let up = false;
-  while (prog.unl < NL - 1 && prog.c[prog.unl] >= N) { prog.unl++; up = true; }
-  if (!prog.won && prog.c.every(c => c >= N)) { prog.won = true; up = true; setTimeout(showWin, 500); }
+  while (prog.unl < NL - 1 && levelComplete(prog.unl)) { prog.unl++; up = true; }
+  if (!prog.won && LEVELS.every((_,i)=>levelComplete(i))) { prog.won = true; up = true; setTimeout(showWin, 500); }
   if (up) save();
   document.querySelectorAll(".needN").forEach(e => e.textContent = N);
   const box = $("levels"); box.innerHTML = "";
   LEVELS.forEach((L, i) => {
     const b = document.createElement("button"); b.className = "lvl";
     const open = allOpen() || i <= prog.unl;
-    b.disabled = !open; b.setAttribute("aria-pressed", i === prog.lvl);
-    const n = Math.min(prog.c[i], N);
-    b.innerHTML = `<span class="t">${open ? "" : "🔒 "}${L.t}</span><span class="s">${L.s}</span><span class="dots">${"●".repeat(n)}${"○".repeat(N - n)}</span>`;
+    const finished = L.quota && levelComplete(i);
+    b.disabled = !open || !!finished;
+    if (finished) b.classList.add("finished");
+    b.setAttribute("aria-pressed", i === prog.lvl);
+    const n = Math.min(prog.c[i], levelTarget(i));
+    const dots = L.quota ? (finished ? "✓ " : "") + n + " / " + levelTarget(i) : "●".repeat(n) + "○".repeat(N - n);
+    b.innerHTML = `<span class="t">${open ? "" : "🔒 "}${L.t}</span><span class="s">${L.s}</span><span class="dots">${dots}</span>`;
     b.addEventListener("click", () => { prog.lvl = i; save(); renderLevels(); newTask(); });
     box.appendChild(b);
   });
-  $("trProg").innerHTML = LEVELS.map((L, i) => `<span>${L.t}</span><span class="muted">${L.s}</span><span><b>${prog.c[i]}</b> richtig${prog.f[i] ? ` · ${prog.f[i]} ${prog.f[i] === 1 ? "Fehlversuch" : "Fehlversuche"}` : ""}</span>`).join("");
+  $("trProg").innerHTML = LEVELS.map((L, i) => `<span>${L.t}</span><span class="muted">${L.s}</span><span><b>${prog.c[i]}${L.quota ? " / " + levelTarget(i) : ""}</b> richtig${prog.f[i] ? ` · ${prog.f[i]} ${prog.f[i] === 1 ? "Fehlversuch" : "Fehlversuche"}` : ""}</span>`).join("");
   updProTab();
 }
 function newTask() {
+  // Nach dem letzten Punkt gibt es keine weitere Aufgabe desselben Typs.
+  if (LEVELS[prog.lvl].quota && levelComplete(prog.lvl)) {
+    prog.lvl = Math.min(prog.lvl+1,NL-1);
+    save(); renderLevels();
+  }
+  $("trNext").textContent = "Nächste Aufgabe";
   task = makeTask(prog.lvl); task.state = "open"; task.guess = null;
   $("trTitle").textContent = LEVELS[task.l].t + ": " + task.title;
   $("trTask").innerHTML = task.task; $("trTask").hidden = !task.task;
@@ -889,12 +917,25 @@ function checkTask() {
     task.guess = g;
   }
   if (ok) {
-    task.state = "done"; prog.c[task.l]++;
+    task.state = "done";
+    const q = LEVELS[task.l].quota;
+    if (q) {
+      const k = task.direction;
+      prog.byType[k] = Math.min(q.each, (prog.byType[k] || 0) + 1);
+      countTypes(task.l);
+    } else prog.c[task.l]++;
     let msg = pick(["Richtig!", "Stark!", "Genau!", "Sauber gerechnet!"]);
-    if (prog.c[task.l] >= need() && task.l < NL - 1 && prog.unl <= task.l) { prog.unl = task.l + 1; msg = `Richtig! ${LEVELS[task.l + 1].t} ist jetzt frei.`; }
+    if (levelComplete(task.l) && task.l < NL-1) {
+      const next = LEVELS[task.l+1].t;
+      if (q) $("trNext").textContent = "Weiter zu " + next;
+      if (prog.unl <= task.l && !LEVELS.some((L,i)=>i<task.l && L.quota && !levelComplete(i))) {
+        prog.unl = task.l+1;
+        msg = `Richtig! ${next} ist jetzt frei.`;
+      }
+    }
     fb.className = "feedback ok"; fb.textContent = msg;
     $("trCheck").disabled = true; $("trShow").disabled = true; $("trNext").focus();
-    if (!prog.won && prog.c.every(c => c >= need())) { prog.won = true; save(); updProTab(); setTimeout(showWin, 500); }
+    if (!prog.won && LEVELS.every((_,i)=>levelComplete(i))) { prog.won = true; save(); updProTab(); setTimeout(showWin, 500); }
   } else {
     // Dieselbe falsche Antwort nochmal prüfen (z. B. Enter mehrfach gedrückt) zählt nicht als neuer Fehlversuch
     const sig = JSON.stringify(Object.values(F).map(el => el.type === "checkbox" ? el.checked : el.value.trim()));
@@ -904,6 +945,7 @@ function checkTask() {
     const m = task.failMsg && task.failMsg(); if (m) fb.textContent = m;
   }
   save(); renderLevels(); drawTrain();
+  if (ok && LEVELS[task.l].quota && ADMIN) ADMIN.flushProgress();
 }
 function showSolution() {
   if (!task || task.state !== "open") return;

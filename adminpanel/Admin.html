@@ -69,6 +69,10 @@ td.name,td.tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lv .n{font-size:12px;color:var(--muted)}
 .lv .dots{color:var(--e);font-size:13px}
 .lv.locked{opacity:.35}
+.lv.forms{grid-template-columns:21px 71px 40px 22px;align-items:center}
+.lv .pairs{display:grid;grid-template-rows:repeat(2,12px);grid-auto-flow:column;grid-auto-columns:23px;font-size:10px;line-height:12px}
+.lv .pairs span{white-space:nowrap;letter-spacing:0}
+.lv .total{color:var(--e);font-size:12px;font-variant-numeric:tabular-nums}
 .lv .f{font-size:12px;color:var(--pencil);text-align:right}
 .pro{display:grid;grid-template-columns:70px 125px 70px;align-items:baseline;white-space:nowrap}
 .pro .f{color:var(--pencil)}
@@ -114,7 +118,7 @@ td.name,td.tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <div class="toggles" id="toggles"></div>
         <div class="need">Rechentrainer:
           <button class="btn" id="needMinus" type="button" aria-label="weniger">−</button><b id="needN">3</b><button class="btn" id="needPlus" type="button" aria-label="mehr">+</button>
-          richtige Aufgaben je Stufe</div>
+          <span id="needText">richtige Aufgaben je Stufe</span></div>
         <div class="bulk">
           <button class="btn" id="bOpen" type="button">Alle Tabs freischalten</button>
           <button class="btn" id="bHide" type="button">Alle Tabs verstecken</button>
@@ -199,6 +203,23 @@ function renderLinks(d) {
   linksDone = true;
 }
 
+// Reihenfolge wie im Parabellabor. Alte Stände auch vor der nächsten Anmeldung zuordnen.
+const formNames=["Scheitelpunktform","Nullstellenform","Allgemeine Form"];
+const formKeys=["0-1","0-2","1-0","1-2","2-0","2-1"];
+function parabelStand(p) {
+  if (!Array.isArray(p.c)) return p;
+  const separate=!(p.schema>=2);
+  const merge=([a=0,b=0,c=0,d=0,e=0,f=0]=[])=>[d,a+b+c,e,f];
+  const c=separate ? merge(p.c) : p.c.slice();
+  const saved=separate ? {"0-2":p.c[0],"1-2":p.c[1],"2-1":p.c[2]} : p.byType;
+  const byType=Object.fromEntries(formKeys.map(k=>[k,Math.min(2,Math.max(0,Math.floor(saved?.[k])||0))]));
+  const total=Object.values(byType).reduce((a,b)=>a+b,0);
+  const prior=p.schema===3 ? p.prior : c[1]-total;
+  const unl=total===12 ? p.unl : (p.unl || c[1] ? 1 : 0);
+  c[1]=total;
+  return {...p,schema:3,byType,prior,c,f:separate?merge(p.f):p.f,unl,won:p.won && total===12};
+}
+
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function ago(s) {
   if (s < 60) return "gerade eben";
@@ -280,12 +301,16 @@ function render() {
   });
   const N = d.need || 3;
   $("needN").textContent = N; $("needMinus").disabled = N <= 1; $("needPlus").disabled = N >= 5;
-  $("thTr").textContent = "Rechentrainer (" + N + " richtige je Stufe)";
+  $("needText").textContent = LAB==="parabel" ? "für Stufen 1, 3 und 4 · Stufe 2 immer 6 × 2" : "richtige Aufgaben je Stufe";
+  $("thTr").textContent = LAB==="parabel" ? "Rechentrainer (Stufe 2 · je 2 pro Umrechnung)" : "Rechentrainer (" + N + " richtige je Stufe)";
   renderLinks(d);
   // Statistik
   const kids = d.kids.slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
   $("sAll").textContent = kids.length;
   $("sOnline").textContent = kids.filter(k => k.vorSek < 60).length;
+  if (LAB==="parabel") kids.forEach(k=>{
+    if (k.state?.prog) k.state.prog=parabelStand(k.state.prog);
+  });
   $("sWon").textContent = kids.filter(k => k.state && k.state.prog && k.state.prog.won).length;
   $("stamp").textContent = "Stand " + new Date().toLocaleTimeString("de-DE");
   const label = {}; d.tabs.forEach(t => label[t.id] = t.label.replace(/^\d+\s*/, ""));
@@ -301,22 +326,30 @@ function render() {
     const tdTab = el("td", "tab", st.tab ? (label[st.tab] || st.tab) : "–"); tdTab.title = tdTab.textContent; tr.appendChild(tdTab);
     // Rechentrainer: je Stufe feste Felder (Name, Punkte, Extra, Fehler), auch wenn leer
     const tdT = el("td");
-    let p = st.prog;
-    // Auch vor der ersten erneuten Anmeldung alte Parabel-Zähler passend anzeigen.
-    if (LAB==="parabel" && p && p.schema!==2 && Array.isArray(p.c)) {
-      const merge=([a=0,b=0,c=0,d=0,e=0,f=0]=[])=>[d,a+b+c,e,f];
-      const c=merge(p.c);
-      const unl=Math.max(p.unl>=4 ? p.unl-2 : 0, c[1] || p.unl>0 ? 1 : 0);
-      p={...p,c,f:merge(p.f),unl};
-    }
+    const p = st.prog;
     if (p && Array.isArray(p.c)) {
       const lvs = el("div", "lvs"); tdT.appendChild(lvs);
       p.c.forEach((c, i) => {
         const n = Math.min(c, N);
         const s = el("span", "lv" + (i > (p.unl || 0) ? " locked" : ""));
         s.appendChild(el("span", "n", "S" + (i + 1)));
-        s.appendChild(el("span", "dots", "●".repeat(n) + "○".repeat(N - n)));
-        s.appendChild(el("span", "n", c > N ? "+" + (c - N) : ""));
+        if (LAB==="parabel" && i===1) {
+          s.classList.add("forms");
+          const pairs=el("span","dots pairs"), lines=[];
+          for (const k of formKeys) {
+            const count=p.byType[k], title=formNames[k[0]]+" → "+formNames[k[2]]+" · "+count+"/2";
+            const pair=el("span","", "●".repeat(count)+"○".repeat(2-count));
+            pair.setAttribute("aria-label",title);
+            pairs.appendChild(pair); lines.push(title);
+          }
+          if (p.prior) lines.push("Frühere richtige Aufgaben ohne Anrechnung: "+p.prior);
+          s.title=lines.join("\n");
+          s.appendChild(pairs);
+          s.appendChild(el("span","total",c+"/12"));
+        } else {
+          s.appendChild(el("span", "dots", "●".repeat(n) + "○".repeat(N - n)));
+          s.appendChild(el("span", "n", c > N ? "+" + (c - N) : ""));
+        }
         s.appendChild(el("span", "f", p.f && p.f[i] ? p.f[i] + "✗" : ""));
         lvs.appendChild(s);
       });

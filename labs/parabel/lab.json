@@ -3,7 +3,7 @@
   "title": "Parabel-Labor",
   "thema": "Quadratische Funktionen",
   "reihe": 2,
-  "schema": 2,
+  "schema": 3,
   "klasse": "OIIIa",
   "icon": "M8 4Q17 34 26 4",
   "tabs": [
@@ -13,7 +13,7 @@
     { "id": "um", "label": "Umrechnen", "slug": "umrechnen" }
   ],
   "weiterleitungen": ["gleichung", "gleichungsolo"],
-  "lede": "<span class=\"needN\">3</span> richtige Aufgaben schalten die nächste Stufe frei.",
+  "lede": "Für Stufe 2 brauchst du zwei richtige Lösungen je Umrechnung, sonst <span class=\"needN\">3</span> pro Stufe.",
   "skizze": "Parabel",
   "win": "Du kannst Parabeln umformen, Schnittpunkte bestimmen und quadratische Gleichungen lösen.",
   "profi": "Parabel-Profi!",

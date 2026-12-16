@@ -274,9 +274,10 @@ $("spTabs").querySelectorAll("button").forEach(b => b.addEventListener("click", 
    4 RECHENTRAINER: Stufen, Aufgaben, Skizze
    ============================================================= */
 
+const formQuota = { types:["0-1","0-2","1-0","1-2","2-0","2-1"], each:2 };
 const LEVELS = [
   { t: "Stufe 1", s: "Gleichung aus der Skizze" },
-  { t: "Stufe 2", s: "Darstellungsformen" },
+  { t: "Stufe 2", s: "Darstellungsformen", quota:formQuota },
   { t: "Stufe 3", s: "Schnittpunkte bestimmen" },
   { t: "Stufe 4", s: "Lösungsmenge bestimmen" },
 ];
@@ -345,10 +346,27 @@ function nullTask(given,k,p,q,roots) {
 }
 
 // 0 Scheitelpunktform, 1 Nullstellenform, 2 allgemeine Form (wie beim Umrechnen).
+const formProgress = document.createElement("div");
+formProgress.id = "formProgress";
+formProgress.hidden = true;
+$("levels").after(formProgress);
+function drawFormProgress() {
+  formProgress.hidden = !task || task.l!==1;
+  if (formProgress.hidden) return;
+  formProgress.innerHTML = formQuota.types.map(k=>{
+    const n=prog.byType[k] || 0, [a,b]=k.split("-");
+    const active=task.direction===k;
+    return `<div class="formPair${active?" active":""}" data-direction="${k}">
+      <span>${UM_SHORT[a]} → ${UM_SHORT[b]}</span>
+      <span class="dots" aria-label="${n} von 2">${"●".repeat(n)}${"○".repeat(formQuota.each-n)}</span></div>`;
+  }).join("");
+}
 const directions = [];
+let lastProgress;
 function conversion() {
+  if (lastProgress!==prog) { directions.length=0; lastProgress=prog; }
   if (!directions.length) {
-    const keys = Object.keys(conversionExamples);
+    const keys = formQuota.types.filter(k=>(prog.byType[k] || 0)<formQuota.each);
     directions.push(...shuffle(keys.length).map(i=>keys[i]));
     if (task && directions.at(-1)===task.direction) directions.reverse();
   }
@@ -398,6 +416,7 @@ function makeTask(l) {
 }
 
 function drawTrain() {
+  drawFormProgress();
   if (task && task.l >= 2) return equations.draw();
   const B = bTrain; B.begin(); if (!task) return;
   const reveal = task.state !== "open" || task.phase === 2; // richtige Skizze erst nach richtiger Antwort oder „Lösung zeigen“, sonst könnte man ablesen
@@ -1000,14 +1019,19 @@ $("umWin").addEventListener("click", e => { if (e.target.id === "umWin") umClose
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("umWin").hidden) umCloseEx(); });
 
 /* ---------- Anbindung an das gemeinsame Gerüst ---------- */
-// Altes Schema: drei Umrechnungen, Skizze, ggf. Schnittpunkte und Lösungsmenge.
+// Vor Schema 2 hatten drei Richtungen eigene Zähler. Schema 2 speicherte
+// nur eine Summe, die ohne Typnachweise nicht auf die sechs Paare verteilt wird.
 function migrateProgress(old) {
-  if (old.schema===2) return old;
-  const merge = ([a=0,b=0,c=0,d=0,e=0,f=0]=[]) => [d,a+b+c,e,f];
-  const level = i => [1,1,1,0,2,3][i] ?? 0;
-  const c=merge(old.c);
-  const unl=Math.max(old.unl>=4 ? level(old.unl) : 0, c[1] || old.unl>0 ? 1 : 0);
-  return {...old,schema:2,c,f:merge(old.f),lvl:Math.min(level(old.lvl),unl),unl};
+  if (old.schema===3) return old;
+  const separate=old.schema!==2;
+  const merge=([a=0,b=0,c=0,d=0,e=0,f=0]=[])=>[d,a+b+c,e,f];
+  const c=separate ? merge(old.c) : old.c.slice();
+  const byType={};
+  if (separate) ["0-2","1-2","2-1"].forEach((k,i)=>byType[k]=Math.min(2,old.c[i] || 0));
+  const prior=c[1]-Object.values(byType).reduce((a,b)=>a+b,0);
+  const unl=old.unl || c[1] ? 1 : 0;
+  const lvl=separate ? (old.lvl===3 ? 0 : 1) : old.lvl;
+  return {...old,schema:3,byType,prior,c,f:separate ? merge(old.f) : old.f,lvl:Math.min(lvl || 0,unl),unl,won:false};
 }
 
 const EXPLORE = {
