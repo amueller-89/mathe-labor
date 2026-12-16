@@ -1,63 +1,106 @@
+// Nach python3 build.py im Repo-Ordner starten.
 const {chromium}=require("playwright");
 const {pathToFileURL}=require("node:url");
+const assert=require("node:assert/strict");
 (async()=>{
   const browser=await chromium.launch();
   try {
-    for(const variant of ["I","II"]) {
-      const page=await browser.newPage({viewport:{width:1512,height:982},colorScheme:"dark"});
-      page.on("pageerror",err=>console.error(err));
-      await page.goto(pathToFileURL("labore/Quadratische Gleichungen "+variant+".html").href+"#alle");
-      await page.waitForSelector("#trAnswer input",{timeout:4000});
-      await page.screenshot({path:"gleichung"+variant+".png"});
+    const page=await browser.newPage({viewport:{width:1512,height:982},colorScheme:"dark"});
+    const errors=[];
+    page.on("pageerror",err=>{errors.push(err.message);console.error(err)});
+    page.setDefaultTimeout(5000);
+    const url=pathToFileURL("labore/Parabel-Labor.html").href;
+    await page.goto(url+"#rechentrainer/alle");
+    await page.waitForSelector("#levels .lvl:nth-child(6)");
+    for(const l of [4,5]) {
+      await page.click("#levels .lvl:nth-child("+(l+1)+")");
+      await page.screenshot({path:"stufe"+(l+1)+".png"});
       await page.click("#trEx");
-      await page.waitForTimeout(350);
-      await page.screenshot({path:"beispiel"+variant+".png"});
+      await page.waitForTimeout(300);
+      await page.screenshot({path:"muster"+(l+1)+".png"});
       await page.click("#exOk");
-      await page.evaluate(guided=>{
+      await page.evaluate(l=>{
         const el=s=>document.querySelector(s), click=s=>el(s).click();
         const check=(ok,msg)=>{if(!ok) throw Error(msg)};
+        const guided=l===4;
         check(!!el("#cTrain").offsetWidth===guided,"Skizze");
         const fill=(...vals)=>{
-          const inputs=[...document.querySelectorAll("#trAnswer input")];
+          const inputs=[...document.querySelectorAll("#trAnswer input.in")];
           check(inputs.length===vals.length,"Felder");
           inputs.forEach((v,i)=>v.value=vals[i]);
           click("#trCheck");
         };
-        const poly=([a,b,c])=>a+"x^2"+(b>=0?"+":"")+b+"x"+(c>=0?"+":"")+c;
-        for(let l=0;l<4;l++){
-          document.querySelectorAll(".lvl")[l].click();
-          for(let n=0;n<40;n++) {
-            const t=window.__lab.task;
-            const y=([a,b,c],x)=>a*x*x+b*x+c;
-            check(t.left[0]!==0 && t.left[0]!==t.right[0],"Grad");
-            const roots=[];
-            for(let x=-30;x<=30;x++) if(y(t.left,x)===y(t.right,x)) roots.push(x);
-            check(String(roots)===String(t.roots),"Lösungen");
-            const bad=window.__lab.prog().f[l];fill("99");fill("99");
-            check(t.state==="open" && window.__lab.prog().f[l]===bad+1,"Fehlversuche");
-            if(guided){
-              fill(poly(t.diff));
-              if(t.a!==1) fill(poly(t.normal));
-              fill(t.h,t.D);
-            }
-            check(window.__lab.prog().c[l]===n,"Zwischenstand");
-            if(guided && roots.length) {
-              fill(...roots.reverse());
-              check(t.state==="open" && window.__lab.prog().c[l]===n,"y fehlt");
-              fill(...roots.map(()=>99));
-              check(t.state==="open","falsche y-Werte");
-              fill(...roots.map(x=>y(t.right,x)));
-            } else if(guided) fill(0);
-            else if(!roots.length){click("#emptySet");click("#trCheck");}
-            else fill(roots.reverse().join(";"));
-            check(t.state==="done" && window.__lab.prog().c[l]===n+1,"Fortschritt");
-            click("#trNext");
-          }
-          click("#trShow");
-          check(window.__lab.task.state==="shown" && !el("#trSol").hidden,"Lösungsweg");
+        function advance(){
+          check(el("#trCheck").textContent==="Weiter" && el("#trFb").textContent==="Richtig!","Bestätigung");
+          check(el("#trAnswer input").readOnly,"Bestätigte Antwort");
+          click("#trCheck");
+          check(el("#trCheck").textContent==="Prüfen","Weiter");
         }
-      },variant==="I");
-      console.log(variant,"160 Aufgaben geprüft");
+        const types=new Set(),counts=new Set();
+        for(let n=0;n<160;n++) {
+          const t=window.__lab.task;
+          const y=([a,b,c],x)=>a*x*x+b*x+c;
+          check(t.left[0]!==0 && t.left[0]!==t.right[0],"Grad");
+          types.add(t.right[0]?2:t.right[1]?1:0);
+          if(n===2)check(types.size===3,"Aufgabenmix");
+          const roots=[];
+          for(let x=-30;x<=30;x++) if(y(t.left,x)===y(t.right,x)) roots.push(x);
+          check(String(roots)===String(t.roots),"Lösungen");
+          counts.add(roots.length);
+          const bad=window.__lab.prog().f[l];fill("99");fill("99");
+          check(t.state==="open" && window.__lab.prog().f[l]===bad+1,"Fehlversuche");
+          if(guided){
+            const term=["x²","x^2","x2"][n%3]+(t.p>0?"+":"")+t.p+"x"+(t.q===0?"":(t.q>0?"+":"")+t.q);
+            for(const wrong of [term,"0="+term,term+"=1"]) {
+              fill(wrong);
+              check(el("#trAnswer input").classList.contains("bad"),"= 0 muss rechts stehen");
+            }
+            fill(term+" = 0");advance();
+            if(t.p<0)check(el(".weg .cd").textContent.startsWith("−"),"Minus bei p");
+            if(t.q<0)check(el(".weg .ce:last-child").textContent.startsWith("−"),"Minus bei q");
+            fill(t.p,t.q+1);check(el("[data-k=q]").classList.contains("bad"),"q");
+            fill(t.p,t.q);advance();
+            check(!!el(".pqRule"),"pq-Formel");
+          }
+          check(window.__lab.prog().c[l]===n,"Zwischenstand");
+          if(guided && roots.length) {
+            roots.reverse();
+            fill(roots[0],roots[1]??(n%2?"":roots[0]));advance();
+            check(t.state==="open" && window.__lab.prog().c[l]===n,"y fehlt");
+            fill(...roots.map(()=>99));
+            check(t.state==="open","falsche y-Werte");
+            fill(...roots.map(x=>y(t.right,x)));
+          } else if(!roots.length){click(guided ? "[data-k=none]" : "#emptySet");click("#trCheck");}
+          else fill(roots.reverse().join(";"));
+          check(t.state==="done" && window.__lab.prog().c[l]===n+1,"Fortschritt");
+          click("#trNext");
+        }
+        check(counts.size===3,"Lösungsanzahlen");
+        click("#trShow");
+        check(window.__lab.task.state==="shown" && !el("#trSol").hidden,"Lösungsweg");
+      },l);
+      console.log("Stufe",l+1,"– 160 Aufgaben geprüft");
     }
+    await page.click("#levels .lvl:nth-child(4)");
+    assert(await page.isVisible("#cTrain"));
+    await page.evaluate(()=>localStorage.setItem("parabel-labor-v1",JSON.stringify({c:[3,3,3,3],f:[1,0,1,0],unl:3,lvl:3,won:true})));
+    await page.goto(url+"#rechentrainer");
+    await page.reload();
+    await page.waitForSelector("#levels .lvl");
+    assert.deepEqual(await page.evaluate(()=>__lab.prog().c),[3,3,3,3,0,0]);
+    assert.equal(await page.locator("#levels button:enabled").count(),5);
+    // Neue Lernstände erst nach Stufe 6 abschließen.
+    await page.evaluate(()=>localStorage.setItem("parabel-labor-v1",JSON.stringify({c:[3,3,3,3,3,2],f:[],unl:4,lvl:4,won:false})));
+    await page.reload();
+    await page.click("#levels .lvl:nth-child(6)");
+    assert.equal(await page.evaluate(()=>__lab.prog().won),false);
+    const set=await page.evaluate(()=>__lab.task.roots.length ? "{"+__lab.task.roots.join(";")+"}" : "∅");
+    await page.fill("#trAnswer input",set);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#win");
+    assert.equal(await page.evaluate(()=>__lab.prog().won),true);
+    await page.click("#winPro");
+    assert(await page.isVisible("#tab-pro"));
+    assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 })();

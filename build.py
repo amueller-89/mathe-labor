@@ -55,7 +55,6 @@ def all_tabs(lab):
 
 
 def page(d, lab, admin):
-    d = lab.get('vorlage', d)  # Varianten dürfen dieselben Quellen verwenden
     tabs = all_tabs(lab)
     nav = ''
     for g in dict.fromkeys(grp for _, _, grp in tabs):
@@ -123,6 +122,8 @@ for lab in labs:
     a = page(d, lab, admin=True)
     write(f'adminpanel/{lab["file"]}.html', a)
     write(f'docs/{lab["pfad"]}/index.html', a.replace('<head>\n', '<head>\n<script src="../config.js"></script>\n', 1))
+    for alias in lab.get('weiterleitungen', []):
+        write(f'docs/{alias}/index.html', REDIRECT.replace('{to}', lab['pfad']))
     if lab['pfad'] != d:
         write(f'docs/{d}/index.html', REDIRECT.replace('{to}', lab['pfad']))
 

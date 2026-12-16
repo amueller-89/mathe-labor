@@ -11,8 +11,10 @@
     { "id": "pq", "label": "pq-Formel", "slug": "pq-formel" },
     { "id": "um", "label": "Umrechnen", "slug": "umrechnen" }
   ],
+  "weiterleitungen": ["gleichung", "gleichungsolo"],
+  "lede": "<span class=\"needN\">3</span> richtige Aufgaben schalten die nächste Stufe frei.",
   "skizze": "Parabel",
-  "win": "Scheitelpunktform, Nullstellenform, pq-Formel und Ablesen aus der Skizze: Du kannst Parabeln jetzt in allen Formen. Richtig gut gemacht!",
+  "win": "Du kannst Parabeln umformen, Schnittpunkte bestimmen und quadratische Gleichungen lösen.",
   "profi": "Parabel-Profi!",
   "weiter": {
     "maxFehler": 10,

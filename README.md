@@ -10,7 +10,7 @@ labs/                  Quelle: hier wird gearbeitet
     page.html          Seitenvorlage (Kopf, Tab-Leiste, Rechentrainer, Profi, Popups)
     base.css           Farben, Layout, Karten, Regler, Popups
     core.js            Helfer, Koordinatensystem (Board), Ziehen, Zahlen einlesen
-    trainer.js         Rechentrainer: 4 Stufen, Fortschritt, Prüfen, Musterbeispiel, Glückwunsch
+    trainer.js         Rechentrainer: Stufen, Fortschritt, Prüfen, Musterbeispiel, Glückwunsch
     profi.js           Profi-Quiz
     app.js             Tabs, Adresse (#rechentrainer …), Start
     admin/             Anmeldung + Verbindung zum Apps Script (nur Admin-Version)
@@ -37,15 +37,13 @@ Erzeugte Dateien nie von Hand ändern, sie werden überschrieben.
 | `Geraden-Labor.html` | 8 | Lineare Funktionen: Steigung und y-Achsenabschnitt erkunden, Gerade durch zwei Punkte, Rechentrainer mit 4 Stufen (Stufe 4: Textaufgaben), Profi-Fragen |
 | `Parabel-Labor.html` | 9 | Quadratische Funktionen: Scheitelpunktform, drei Formen (allgemeine Form, Scheitelpunkt-, Nullstellenform), pq-Formel, Rechentrainer, Profi-Fragen |
 | `Tangenten-Labor.html` | 9 | Zusatz für Schnelle, nur Erkunden: Tangente an y = x² mit Lupe, Steigungen an y = x² bestimmen → die Punkte (Stelle | Steigung) liegen auf einer Geraden, kubische Funktion → sie liegen auf einer Parabel |
-| `Quadratische Gleichungen I.html` | 9 | Schnittpunkte mit Skizze, schrittweise bis zu den y-Koordinaten |
-| `Quadratische Gleichungen II.html` | 9 | Gleichung selbstständig lösen, nur die Lösungsmenge eingeben |
 | `Scheitelpunktform.html` | 9 | ältere Einzeldatei, nicht Teil des Builds |
 
 Jede Datei ist eigenständig und läuft ohne Server direkt im Browser.
 Im Rechentrainer schalten 3 richtige Aufgaben die nächste Stufe frei. Danach öffnet sich der Profi-Tab mit Multiple-Choice-Verständnisfragen.
 Mit `#alle` am Ende der Adresse sind alle Stufen und der Profi-Tab sofort offen (für die Lehrkraft).
 
-Die beiden Gleichungstrainer haben eigene Freigaben und Fortschritte. Beide verwenden den Quellcode aus `labs/gleichung/`. Dazu verweist der Steckbrief in `labs/gleichungsolo/` mit `"vorlage": "gleichung"` auf diesen Ordner. Der Test `node adminpanel/tests/gleichung.js` prüft beide Varianten nach dem Build.
+Stufe 5 des Parabellabors führt mit einer Skizze bis zu den vollständigen Schnittpunkten. In Stufe 6 ist nur die Lösungsmenge gefragt. Beide Stufen prüft `node adminpanel/tests/gleichung.js` nach dem Build.
 
 ## Neues Labor anlegen
 
@@ -62,7 +60,7 @@ Die beiden Gleichungstrainer haben eigene Freigaben und Fortschritte. Beide verw
 4. `style.css`: nur was dieses Labor zusätzlich braucht (Farbklassen, Formeln).
 5. `lab.js`, in dieser Reihenfolge:
    - Code der Erkunden-Tabs (`new Board($("cXy"))`, Regler, Zeichenfunktionen)
-   - `LEVELS` (4 Stufen), `makeTask(l)`, `drawTrain()` und `EXAMPLES` (Musterbeispiel je Stufe), Format oben in `_shared/trainer.js`
+   - `LEVELS` (Stufen), `makeTask(l)`, `drawTrain()` und `EXAMPLES` (Musterbeispiel je Stufe), Format oben in `_shared/trainer.js`
    - `PRO` (Profi-Fragen), Format oben in `_shared/profi.js`
    - zum Schluss `EXPLORE = { draw, canvases, init, quiz }`, damit das Gerüst die Tabs zeichnen und starten kann
 6. `python3 build.py`. Das Labor erscheint in `labore/`, auf GitHub Pages, auf der Startseite und im Adminpanel (die Labor-Liste `adminpanel/Labs.gs` wird mit erzeugt).

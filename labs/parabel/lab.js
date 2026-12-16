@@ -44,7 +44,7 @@ function updPq() {
   const sg = v => v < 0 ? "−" : "+";
   $("pqEq").innerHTML =
     `<span>x²</span><span>+</span><span class="v cd">p</span><span>x</span><span>+</span><span class="v ca">q</span><span>= 0</span>` +
-    `<span>x²</span><span>${sg(p)}</span><span class="v cd">${num(Math.abs(p))}</span><span>x</span><span>${sg(q)}</span><span class="v ca">${num(Math.abs(q))}</span><span>= 0</span>`;
+    `<span>x²</span><span class="${p<0?"cd":""}">${sg(p)}</span><span class="v cd">${num(Math.abs(p))}</span><span>x</span><span class="${q<0?"ca":""}">${sg(q)}</span><span class="v ca">${num(Math.abs(q))}</span><span>= 0</span>`;
   const lines = [
     `x₁,₂ = −${sp("cd", paren(h))} ± √(${sp("cd", paren(h))}² − ${sp("ca", paren(q))})`,
     `x₁,₂ = ${sp("cd", num(A))} ± ${sp("ce", `√${D < 0 ? "(" + num(D) + ")" : num(D)}`)}`,
@@ -264,6 +264,8 @@ const LEVELS = [
   { t: "Stufe 2", s: "Nullstellenform → allgemeine Form" },
   { t: "Stufe 3", s: "allgemeine Form → Nullstellenform" },
   { t: "Stufe 4", s: "Gleichung aus der Skizze" },
+  { t: "Stufe 5", s: "Schnittpunkte bestimmen" },
+  { t: "Stufe 6", s: "Lösungsmenge bestimmen" },
 ];
 
 // Nullstellenform frei eingetippt: a·(x − x₁)·(x − x₂), auch x·(…), (x − n)², x − (−1) → { a, xs } oder null
@@ -280,6 +282,12 @@ function parseNf(str) {
 }
 
 function makeTask(l) {
+  $("trCheck").textContent = "Prüfen";
+  const stage = $("cTrain").closest(".stage");
+  stage.classList.toggle("nosketch", l === 5);
+  stage.classList.toggle("equation", l >= 4);
+  if (l >= 4) return equations.make(l);
+  Object.assign(bTrain, {R: 8, cy: 0, lab: 1});
   if (l === 0) {
     const a = pick([1, 1, -1, 2, -2, 3]), d = nz(-5, 5), e = rnd(13) - 6;
     return { l, a, d, e, want: { A: a, B: -2 * a * d, C: a * d * d + e },
@@ -352,6 +360,7 @@ function makeTask(l) {
 }
 
 function drawTrain() {
+  if (task && task.l >= 4) return equations.draw();
   const B = bTrain; B.begin(); if (!task) return;
   const reveal = task.state !== "open" || task.phase === 2; // richtige Skizze erst nach richtiger Antwort oder „Lösung zeigen“, sonst könnte man ablesen
   const leg = [];
@@ -384,6 +393,200 @@ function drawTrain() {
 // Stufe 3 wie im pq-Tab: p und Mitte −p/2 orange, q lila, Wurzel grün; Faktor a blau, Nullstellen türkis.
 const A = t => sp("ca", t), D = t => sp("cd", t), E = t => sp("ce", t), X = t => sp("cx", t), Z = t => sp("cz", t);
 const res = t => `<span class="res">${t}</span>`;
+// Stufen 5 und 6: Die Differenz der Seiten ist a((x − h)² − D).
+// Damit ist p gerade, die reellen Lösungen sind ganzzahlig.
+const equations = (() => {
+  const value = ([a,b,c], x) => (a*x+b)*x+c;
+  function equation(a,h,disc,right) {
+    const p = -2*h, q = h*h-disc, diff = [a,a*p,a*q];
+    const left = diff.map((v,i)=>v+right[i]);
+    const roots = disc<0 ? [] : disc===0 ? [h] : [h-Math.sqrt(disc),h+Math.sqrt(disc)];
+    return {a,h,disc,p,q,right,left,diff,roots};
+  }
+  const samples = [equation(2,2,9,[0,1,2]), equation(-2,1,4,[1,-1,1])];
+  const titles = ["Bestimme alle Schnittpunkte.", "Bestimme die Lösungsmenge."];
+  // Pro Durchgang alle drei Arten der rechten Seite mischen.
+  const pools = [[],[]];
+  function generate(l) {
+    const pool = pools[l-4];
+    if (!pool.length) pool.push(...shuffle(3));
+    const type = pool.pop();
+    for (;;) {
+      const a = pick([1,1,-1,2,-2]);
+      const b = type===2 ? pick([-1,1].filter(v=>v!==-a)) : 0;
+      const right = [b,type===0 ? 0 : nz(-2,2),nz(-3,3)];
+      const e = equation(a,nz(-2,2),pick([-1,0,1,4,4,9]),right);
+      const same = other => other && String(other.left)===String(e.left) && String(other.right)===String(right);
+      if (!same(task) && !samples.some(same) && e.roots.every(x=>Math.abs(value(right,x))<=12)) return e;
+    }
+  }
+
+  // Negative Vorzeichen gehören zum Koeffizienten. Operationszeichen bleiben neutral.
+  const signed = (v,color) => v<0 ? " "+color("− "+num(-v)) : v>0 ? " + "+color(num(v)) : "";
+  const normal = ({p,q}) => "x²"+signed(p,D)+"x"+signed(q,E);
+  const pq = ({p,q}) => "p = "+D(num(p))+"　 q = "+E(num(q));
+  const radical = t => "√"+sp("eqRad",t);
+  const formula = (p,q) => "−"+frac(p,2)+" ± "+radical("("+frac(p,2)+")² − "+q);
+  const rootText = roots => roots.length ? "{ "+roots.map(num).join(" ; ")+" }" : "∅";
+  const name = (s,i,n) => s+(n===1 ? "" : ["₁","₂"][i]);
+  const xsText = xs => xs.map((x,i)=>name("x",i,xs.length)+" = "+Z(num(x))).join("　");
+  const inBrackets = (v,color) => v<0 ? "("+color(num(v))+")" : color(num(v));
+  function rows(e,guided) {
+    const {left,right,a,diff,p,q,h,disc,roots}=e;
+    const out=[[polyBody(...left),"= "+polyBody(...right),"","− ("+polyBody(...right)+")"]];
+    if(a!==1) out.push([polyBody(...diff),"= 0","",": "+paren(a)]);
+    out.push([normal(e),"= 0","p und q ablesen"],["",pq(e),"pq-Formel"]);
+    const P=inBrackets(p,D), Q=inBrackets(q,E);
+    if(disc>=0) {
+      out.push(["x","= "+formula(P,Q)],["","= "+D(num(h))+" ± "+radical(E(num(disc)))],["",xsText(roots),guided?"rechts einsetzen":""]);
+    } else {
+      out.push(["","("+frac(P,2)+")² − "+Q+" = "+E(num(disc))+" < 0","keine reelle Lösung"]);
+    }
+    if(!guided) out.push(["L","= "+Z(rootText(roots))]);
+    else if(!roots.length) out.push(["","Kein Schnittpunkt."]);
+    else {
+      roots.forEach((x,i)=>{
+        const rhs=polyBody(...right).replace(/(\d)?x/g,(_,digit)=>(digit ? digit+" · " : "")+inBrackets(x,Z));
+        out.push([name("y",i,roots.length),"= "+rhs+(right[0]||right[1]?" = "+num(value(right,x)):"")]);
+      });
+      out.push(["",roots.map((x,i)=>name("S",i,roots.length)+"("+Z(num(x))+" | "+num(value(right,x))+")").join("　")]);
+    }
+    return out;
+  }
+  function sameNormal(input,e) {
+    const s=input.toLowerCase().replace(/\s/g,"").replace(/[−–—]/g,"-")
+      .replace(/x\^?2/g,"x²").replace(/(\d)[·*×]x/g,"$1x");
+    if(!/^1?x²[+-]\d+x([+-]\d+)?=0$/.test(s)) return false;
+    const c=parsePoly(s.slice(0,-2));
+    return c && c.A===1 && c.B===e.p && c.C===e.q;
+  }
+  const numberOf = s => /\d/.test(s) ? parse(s) : NaN;
+  function sameRoots(input,roots) {
+    const s=input.trim().toLowerCase().replace(/^l\s*=\s*/,"");
+    if(!roots.length) return /^(∅|ø|keine( reelle)?( lösung)?|\{\s*\})$/.test(s);
+    const parts=s.replace(/^\{(.*)\}$/,"$1").split(s.includes(";") ? ";" : roots.length===2 ? /,|\s+und\s+/ : ";");
+    const xs=parts.map(t=>numberOf(t.replace(/^\s*x[₁₂12]?\s*=/,""))).sort((a,b)=>a-b);
+    return xs.length===roots.length && roots.every((x,i)=>near(x,xs[i]));
+  }
+  const textInput=(key,cls,placeholder="")=>`<input class="in ${cls}" data-k="${key}" aria-label="${key}" autocomplete="off" spellcheck="false" placeholder="${placeholder}">`;
+  const emptyButton='<button type="button" class="btn small" id="emptySet">∅</button>';
+  $("trAnswer").addEventListener("click",ev=>{
+    if(ev.target.id!=="emptySet" || task.state!=="open") return;
+    const input=fields().Lösungsmenge;
+    input.value="∅"; input.focus(); input.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  function checkNumber(el,v) {
+    const ok=near(numberOf(el.value),v);
+    mark(el,ok);
+    return ok;
+  }
+  $("trAnswer").addEventListener("change",ev=>{
+    if(ev.target.dataset.k!=="none") return;
+    $("trAnswer").querySelectorAll("input.in").forEach(el=>el.disabled=ev.target.checked);
+    ev.target.classList.remove("bad");
+  });
+  function stepsFor(e) {
+    const steps=[
+      {title:"Bringe die Gleichung auf die Form x² + px + q = 0.",
+       html:textInput("Gleichung","term"), line:normal(e)+" = 0",
+       test:f=>sameNormal(f.Gleichung.value,e)},
+      {title:"Lies p und q ab.", html:D("p")+" = "+inp("p")+"　"+E("q")+" = "+inp("q"),
+       line:pq(e), test:f=>[checkNumber(f.p,e.p),checkNumber(f.q,e.q)].every(Boolean)}
+    ];
+    const keys=["x₁","x₂"];
+    const rootStep={
+      title:"Setze in die pq-Formel ein, um x₁ und x₂ zu bestimmen.",
+      html:'<div class="pqRule">x = '+formula(D("p"),E("q"))+'</div>'+
+        keys.map(k=>'<span>'+k+" = "+inp(k)+'</span>').join(" ")+
+        '<label class="chk"><input type="checkbox" data-k="none">Kein Schnittpunkt</label>',
+      test:f=>{
+        if(f.none.checked) {
+          mark(f.none,e.roots.length===0);
+          return e.roots.length===0;
+        }
+        const vals=keys.map(k=>numberOf(f[k].value));
+        const ok=vals.map((x,i)=>e.roots.includes(x) && (e.roots.length===1 || vals.indexOf(x)===i));
+        if(e.roots.length===1 && ok.some(Boolean)) keys.forEach((k,i)=>{if(!f[k].value.trim()) ok[i]=true;});
+        keys.forEach((k,i)=>mark(f[k],ok[i]));
+        if(!ok.every(Boolean)) return false;
+        const xs=[...new Set(vals.filter(Number.isFinite))];
+        rootStep.line=xsText(xs);
+        steps[3]={
+          title:"Setze rechts ein und ergänze "+(xs.length===1 ? "den Schnittpunkt." : "die Schnittpunkte."),
+          html:xs.map((x,i)=>'<span class="punkt">'+name("S",i,xs.length)+"("+Z(num(x))+" | "+inp("y"+(i+1))+")</span>").join(" "),
+          test:f=>xs.map((x,i)=>checkNumber(f["y"+(i+1)],value(e.right,x))).every(Boolean)
+        };
+        return true;
+      }
+    };
+    steps.push(rootStep);
+    return steps;
+  }
+  function make(l) {
+    const e=generate(l), guided=l===4;
+    const steps=guided ? stepsFor(e) : [{
+      html:"L = "+textInput("Lösungsmenge","menge","{ … ; … }")+emptyButton,
+      test:f=>sameRoots(f.Lösungsmenge.value,e.roots)
+    }];
+    let index=0, confirmed=false;
+    function renderHistory() {
+      return steps.slice(0,index).map(s=>'<div class="weg"><span class="ce">✓</span> '+s.line+'</div>').join("");
+    }
+    function render() {
+      const step=steps[index];
+      return renderHistory()+(guided ? `<div class="schritt">${index+1}. ${step.title}</div>` : "")+step.html;
+    }
+    return {...e,l,title:titles[l-4],task:polyBody(...e.left)+" = "+polyBody(...e.right),
+      answer:render(),sol:()=>rows(e,guided).map(([a,b])=>a+" "+b).join("<br>"),
+      failMsg:()=>{
+        if(guided && index===0) return "Prüfe, ob die Gleichung die Form x² + px + q = 0 hat.";
+        if(guided && index===2 && fields().none.checked) return "Prüfe noch einmal, ob sich die Graphen schneiden.";
+        return "";
+      },
+      check(f,fb) {
+        if(confirmed) {
+          index++; confirmed=false; this.lastBad=null;
+          $("trCheck").textContent="Prüfen";
+          $("trAnswer").innerHTML=render(); fb.textContent=""; fb.className="feedback";
+          $("trAnswer").querySelector("input").focus();
+          return null;
+        }
+        const inputs=Object.values(f);
+        if(f.none ? !f.none.checked && !f["x₁"].value.trim() && !f["x₂"].value.trim() : inputs.some(el=>!el.value.trim())){fb.textContent="Ergänze deine Antwort.";return null;}
+        const ok=steps[index].test(f);
+        if(inputs.length===1) mark(inputs[0],ok);
+        if(!ok || index===steps.length-1) {
+          if(ok && guided && !e.roots.length) $("trAnswer").innerHTML=renderHistory()+"Kein Schnittpunkt.";
+          return ok;
+        }
+        confirmed=true;
+        inputs.forEach(el=>{if(el.type==="checkbox") el.disabled=true; else el.readOnly=true;});
+        fb.className="feedback ok"; fb.textContent="Richtig!";
+        $("trCheck").textContent="Weiter"; $("trCheck").focus();
+        return null;
+      }};
+  }
+  function draw() {
+    if(task.state!=="open") {
+      $("trCheck").textContent="Prüfen";
+      $("trAnswer").querySelectorAll("input,button").forEach(el=>el.disabled=true);
+    }
+    if(task.l===5) return;
+    const {left,right,roots,h}=task, b=bTrain;
+    const ys=[0,...[...roots,h].flatMap(x=>[value(left,x),value(right,x)])];
+    for(const c of [left,right]) if(c[0]) ys.push(value(c,-c[1]/(2*c[0])));
+    b.cy=Math.round((Math.min(...ys)+Math.max(...ys))/2);
+    b.R=Math.max(6,...ys.map(y=>Math.ceil(Math.abs(y-b.cy))+2));
+    b.lab=b.R>9 ? 2 : 1;
+    b.begin();
+    b.curve(x=>value(left,x),tok("--curve"),3);
+    b.curve(x=>value(right,x),tok("--d"),3);
+    if(task.state!=="open") for(const x of roots) b.dot(x,value(right,x),tok("--z"));
+    $("legTrain").innerHTML=[left,right].map((c,i)=>`<span><i style="background:var(--${i?"d":"curve"})"></i>y = ${polyBody(...c)}</span>`).join("");
+  }
+  return {make,draw,examples:samples.map((e,i)=>({sub:titles[i],rows:rows(e,i===0)}))};
+})();
+
 const EXAMPLES = [
   { sub: "Schreibe y = " + A("−2") + "(x − " + D("3") + ")² + " + E("4") + " in die allgemeine Form um.", rows: [
     ["y", "= " + A("−2") + " · (x − " + D("3") + ")² + " + E("4"), "binomische Formel"],
@@ -402,7 +605,7 @@ const EXAMPLES = [
   { sub: "Bestimme die Nullstellenform von y = " + X("2") + "x² − 4x − 6.", rows: [
     { sec: "1. Normalform herstellen" },
     [X("2") + "x² − 4x − 6", "= 0", "", "| : " + X("2")],
-    ["x² − " + D("2") + "x − " + A("3"), "= 0"],
+    ["x² " + D("− 2") + "x " + A("− 3"), "= 0"],
     { sec: "2. pq-Formel" },
     ["x", "= −" + D("p") + "/2 ± √((" + D("p") + "/2)² − " + A("q") + ")", "einsetzen"],
     ["", "= −(" + D("−2") + ")/2 ± √((" + D("−2") + "/2)² − (" + A("−3") + "))", "ausrechnen"],
@@ -430,6 +633,7 @@ const EXAMPLES = [
     ["y", "= " + A("−2") + " · (x − (" + D("−2") + "))² + " + E("3"), "− (−2) = + 2"],
     ["y", "= " + res(A("−2") + " · (x + " + D("2") + ")² + " + E("3"))],
   ] },
+  ...equations.examples,
 ];
 
 /* =============================================================
