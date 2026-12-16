@@ -16,4 +16,12 @@ const LABS = {
     title: "Binomi-Labor", file: "Binomi", pfad: "binomi", klasse: "OIIIa",
     tabs: [["train", "1 Rechentrainer", "Üben"]],
   },
+  gleichung: {
+    title: "Quadratische Gleichungen I", file: "Gleichung", pfad: "gleichung", klasse: "OIIIa",
+    tabs: [["train", "1 Rechentrainer", "Üben"]],
+  },
+  gleichungsolo: {
+    title: "Quadratische Gleichungen II", file: "Gleichungsolo", pfad: "gleichungsolo", klasse: "OIIIa",
+    tabs: [["train", "1 Rechentrainer", "Üben"]],
+  },
 };

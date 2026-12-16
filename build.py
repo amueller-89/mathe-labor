@@ -55,6 +55,7 @@ def all_tabs(lab):
 
 
 def page(d, lab, admin):
+    d = lab.get('vorlage', d)  # Varianten dürfen dieselben Quellen verwenden
     tabs = all_tabs(lab)
     nav = ''
     for g in dict.fromkeys(grp for _, _, grp in tabs):
@@ -91,7 +92,7 @@ def page(d, lab, admin):
     return fill(read(SHARED, 'page.html'),
                 ICON=lab['icon'].replace(' ', '%20'), ICON2=lab.get('icon2', '').replace(' ', '%20'), TITLE=title, H1=h1, STYLE=style, NAV=nav,
                 TABS=read(LABS, d, 'tabs.html'), N_TRAIN=str(len(tabs) - 1), N_PRO=str(len(tabs)),
-                LEDE=lede, STAGE='stage' if sk else 'stage nosketch', WIN=lab.get('win', ''), ADMIN=extra, SCRIPT=js)
+                LEDE=lab.get('lede', lede), STAGE='stage' if sk else 'stage nosketch', WIN=lab.get('win', ''), ADMIN=extra, SCRIPT=js)
 
 
 # Pfad auf GitHub Pages (…/gerade/): "pfad" im Steckbrief, sonst die ID. Die ID bleibt intern (Speicher, Apps Script).

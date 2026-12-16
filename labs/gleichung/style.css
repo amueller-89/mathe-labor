@@ -1,0 +1,21 @@
+.formula{font:800 clamp(21px,2.1vw,31px)/1.45 var(--display);font-variant-numeric:tabular-nums}
+.formula span{white-space:nowrap}
+.formula.small,.weg{font:600 19px/1.6 var(--body)}
+.weg{width:100%;color:var(--muted)}
+.schritt{width:100%;font:700 17px/1.5 var(--body);margin-top:5px}
+.answer input.in.term{width:min(14em,78%);text-align:left;padding-left:10px}
+.answer input.in.menge{width:min(9em,55%)}
+.orange{color:var(--d)}.gruen{color:var(--e)}.tuerkis{color:var(--z)}
+.rad{border-top:2px solid currentColor;padding:0 3px}
+#trAnswer{line-height:1.75}
+#trSol{margin-top:8px}
+#trTask{margin-top:8px}
+#cTrain{max-height: min(58vh,580px)}
+.stage.nosketch{justify-content:center}
+.nosketch #trTask{font-size:clamp(23px,3vw,38px);text-align:center;padding:18px 0}
+@media(max-width:860px){#cTrain{max-height:36vh}.stage{gap:10px}.answer input.in{font-size:18px}}
+.frac{display:inline-grid;vertical-align:middle;text-align:center;line-height:1.15}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+.rad{display:inline-block}
+.punkt{white-space:nowrap;margin-right:10px}.punkt input.in{width:3.3em}
+.punkt input.in{margin:0 6px}

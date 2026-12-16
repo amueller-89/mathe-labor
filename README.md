@@ -37,11 +37,15 @@ Erzeugte Dateien nie von Hand ändern, sie werden überschrieben.
 | `Geraden-Labor.html` | 8 | Lineare Funktionen: Steigung und y-Achsenabschnitt erkunden, Gerade durch zwei Punkte, Rechentrainer mit 4 Stufen (Stufe 4: Textaufgaben), Profi-Fragen |
 | `Parabel-Labor.html` | 9 | Quadratische Funktionen: Scheitelpunktform, drei Formen (allgemeine Form, Scheitelpunkt-, Nullstellenform), pq-Formel, Rechentrainer, Profi-Fragen |
 | `Tangenten-Labor.html` | 9 | Zusatz für Schnelle, nur Erkunden: Tangente an y = x² mit Lupe, Steigungen an y = x² bestimmen → die Punkte (Stelle | Steigung) liegen auf einer Geraden, kubische Funktion → sie liegen auf einer Parabel |
+| `Quadratische Gleichungen I.html` | 9 | Schnittpunkte mit Skizze, schrittweise bis zu den y-Koordinaten |
+| `Quadratische Gleichungen II.html` | 9 | Gleichung selbstständig lösen, nur die Lösungsmenge eingeben |
 | `Scheitelpunktform.html` | 9 | ältere Einzeldatei, nicht Teil des Builds |
 
 Jede Datei ist eigenständig und läuft ohne Server direkt im Browser.
 Im Rechentrainer schalten 3 richtige Aufgaben die nächste Stufe frei. Danach öffnet sich der Profi-Tab mit Multiple-Choice-Verständnisfragen.
 Mit `#alle` am Ende der Adresse sind alle Stufen und der Profi-Tab sofort offen (für die Lehrkraft).
+
+Die beiden Gleichungstrainer haben eigene Freigaben und Fortschritte. Beide verwenden den Quellcode aus `labs/gleichung/`. Dazu verweist der Steckbrief in `labs/gleichungsolo/` mit `"vorlage": "gleichung"` auf diesen Ordner. Der Test `node adminpanel/tests/gleichung.js` prüft beide Varianten nach dem Build.
 
 ## Neues Labor anlegen
 
