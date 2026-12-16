@@ -43,7 +43,7 @@ Jede Datei ist eigenständig und läuft ohne Server direkt im Browser.
 Im Rechentrainer schalten 3 richtige Aufgaben die nächste Stufe frei. Danach öffnet sich der Profi-Tab mit Multiple-Choice-Verständnisfragen.
 Mit `#alle` am Ende der Adresse sind alle Stufen und der Profi-Tab sofort offen (für die Lehrkraft).
 
-Stufe 5 des Parabellabors führt mit einer Skizze bis zu den vollständigen Schnittpunkten. In Stufe 6 ist nur die Lösungsmenge gefragt. Beide Stufen prüft `node adminpanel/tests/gleichung.js` nach dem Build.
+Im Parabellabor beginnt der Rechentrainer mit der Skizze. In Stufe 2 wechseln die sechs Umrechnungen zwischen allgemeiner Form, Scheitelpunktform und Nullstellenform in zufälliger Reihenfolge. Stufe 3 führt mit Skizze bis zu den Schnittpunkten. In Stufe 4 ist nur die Lösungsmenge gefragt. Nach dem Build prüfen `node adminpanel/tests/formen.js` und `node adminpanel/tests/gleichung.js` die vier Stufen.
 
 ## Neues Labor anlegen
 

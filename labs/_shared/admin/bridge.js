@@ -88,7 +88,7 @@ function snap() {
   const p = L.prog(), q = L.pro();
   return {
     tab: L.current(),
-    prog: { c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
+    prog: { schema: p.schema, c: p.c, f: p.f, unl: p.unl, lvl: p.lvl, won: !!p.won },
     pro: { i: q.i, score: q.score, errs: (q.errs || []).map(x => x || 0), n: L.PRO_N, answered: !!q.answered, done: !$("proDone").hidden },
   };
 }

@@ -66,9 +66,6 @@ td.name{font-weight:700;white-space:nowrap}
 td.act{white-space:nowrap}
 td.name,td.tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lvs{display:flex;gap:10px;white-space:nowrap}
-.lvs.six{display:grid;grid-template-columns:repeat(3,140px) auto;gap:2px 10px}
-.lvs.six .lv:nth-child(4){grid-column:1}
-.lvs.six .won{grid-area:1/4/3/5;align-self:center}
 .lv{display:grid;grid-template-columns:22px 68px 24px 26px;align-items:baseline}
 .lv .n{font-size:12px;color:var(--muted)}
 .lv .dots{color:var(--e);font-size:13px}
@@ -305,9 +302,16 @@ function render() {
     const tdTab = el("td", "tab", st.tab ? (label[st.tab] || st.tab) : "–"); tdTab.title = tdTab.textContent; tr.appendChild(tdTab);
     // Rechentrainer: je Stufe feste Felder (Name, Punkte, Extra, Fehler), auch wenn leer
     const tdT = el("td");
-    const p = st.prog;
+    let p = st.prog;
+    // Auch vor der ersten erneuten Anmeldung alte Parabel-Zähler passend anzeigen.
+    if (LAB==="parabel" && p && p.schema!==2 && Array.isArray(p.c)) {
+      const merge=([a=0,b=0,c=0,d=0,e=0,f=0]=[])=>[d,a+b+c,e,f];
+      const c=merge(p.c);
+      const unl=Math.max(p.unl>=4 ? p.unl-2 : 0, c[1] || p.unl>0 ? 1 : 0);
+      p={...p,c,f:merge(p.f),unl};
+    }
     if (p && Array.isArray(p.c)) {
-      const lvs = el("div", p.c.length===6 ? "lvs six" : "lvs"); tdT.appendChild(lvs);
+      const lvs = el("div", "lvs"); tdT.appendChild(lvs);
       p.c.forEach((c, i) => {
         const n = Math.min(c, N);
         const s = el("span", "lv" + (i > (p.unl || 0) ? " locked" : ""));

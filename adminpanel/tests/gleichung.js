@@ -11,8 +11,8 @@ const assert=require("node:assert/strict");
     page.setDefaultTimeout(5000);
     const url=pathToFileURL("labore/Parabel-Labor.html").href;
     await page.goto(url+"#rechentrainer/alle");
-    await page.waitForSelector("#levels .lvl:nth-child(6)");
-    for(const l of [4,5]) {
+    await page.waitForSelector("#levels .lvl:nth-child(4)");
+    for(const l of [2,3]) {
       await page.click("#levels .lvl:nth-child("+(l+1)+")");
       await page.screenshot({path:"stufe"+(l+1)+".png"});
       await page.click("#trEx");
@@ -22,7 +22,7 @@ const assert=require("node:assert/strict");
       await page.evaluate(l=>{
         const el=s=>document.querySelector(s), click=s=>el(s).click();
         const check=(ok,msg)=>{if(!ok) throw Error(msg)};
-        const guided=l===4;
+        const guided=l===2;
         check(!!el("#cTrain").offsetWidth===guided,"Skizze");
         const fill=(...vals)=>{
           const inputs=[...document.querySelectorAll("#trAnswer input.in")];
@@ -81,18 +81,18 @@ const assert=require("node:assert/strict");
       },l);
       console.log("Stufe",l+1,"– 160 Aufgaben geprüft");
     }
-    await page.click("#levels .lvl:nth-child(4)");
+    await page.click("#levels .lvl:nth-child(1)");
     assert(await page.isVisible("#cTrain"));
     await page.evaluate(()=>localStorage.setItem("parabel-labor-v1",JSON.stringify({c:[3,3,3,3],f:[1,0,1,0],unl:3,lvl:3,won:true})));
     await page.goto(url+"#rechentrainer");
     await page.reload();
     await page.waitForSelector("#levels .lvl");
-    assert.deepEqual(await page.evaluate(()=>__lab.prog().c),[3,3,3,3,0,0]);
-    assert.equal(await page.locator("#levels button:enabled").count(),5);
-    // Neue Lernstände erst nach Stufe 6 abschließen.
-    await page.evaluate(()=>localStorage.setItem("parabel-labor-v1",JSON.stringify({c:[3,3,3,3,3,2],f:[],unl:4,lvl:4,won:false})));
+    assert.deepEqual(await page.evaluate(()=>__lab.prog().c),[3,9,0,0]);
+    assert.equal(await page.locator("#levels button:enabled").count(),3);
+    // Neue Lernstände erst nach Stufe 4 abschließen.
+    await page.evaluate(()=>localStorage.setItem("parabel-labor-v1",JSON.stringify({c:[3,3,3,3,3,2],f:[],unl:5,lvl:5,won:false})));
     await page.reload();
-    await page.click("#levels .lvl:nth-child(6)");
+    await page.click("#levels .lvl:nth-child(4)");
     assert.equal(await page.evaluate(()=>__lab.prog().won),false);
     const set=await page.evaluate(()=>__lab.task.roots.length ? "{"+__lab.task.roots.join(";")+"}" : "∅");
     await page.fill("#trAnswer input",set);
