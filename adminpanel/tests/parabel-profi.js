@@ -12,7 +12,7 @@ const {pathToFileURL} = require("node:url");
     p.setDefaultTimeout(6000);
     await p.goto(pathToFileURL("labore/Parabel-Labor.html").href + "#profi/alle");
     await p.waitForSelector("#proQuiz");
-    const keys = [1,2,0,3,1,2,0,3,1,2,1,3,0,1,1,0,0,0,3,2,1,1,0,1,0,0,0,0,0,1,2];
+    const keys = [1,0,3,0,1,2,1,3,0,1,1,0,0,0,3,2,1,1,0,1,0,0,0,0,0,1,2];
     assert.equal(await p.locator("#proJump button").count(), keys.length);
     const option = k => p.locator('#proOpts button[data-k="' + k + '"]');
     const order = () => p.evaluate(() => __lab.pro().order);
@@ -22,7 +22,7 @@ const {pathToFileURL} = require("node:url");
       questions.add(q);
       assert.equal(await p.locator("#proOpts button").count(), 4, q);
       assert.ok(await p.isHidden("#proEx"), q);
-      if (i < 12) {
+      if (i < 8) {
         assert.ok(await p.isHidden("#cPro"), q);
         const choices = await p.locator("#proOpts button span:last-child").allTextContents();
         assert.equal(new Set(choices).size, 4, q);
@@ -39,12 +39,12 @@ const {pathToFileURL} = require("node:url");
       await option(k).click();
       assert.ok(await p.isVisible("#proEx"), q);
       assert.ok((await p.textContent("#proEx")).trim(), q);
-      if (i < 12) assert.equal(await p.isVisible("#cPro"), [2,4,7,8,10].includes(i+1), q);
+      if (i < 8) assert.equal(await p.isVisible("#cPro"), [3,4,6].includes(i+1), q);
       await p.click("#proNext");
     }
     assert.equal(questions.size, keys.length);
     await p.click("#nextClose");
-    assert.match(await p.textContent("#proDoneS"), /^30 von 31 /);
+    assert.match(await p.textContent("#proDoneS"), /^26 von 27 /);
     assert.equal(await p.locator("#proList .revitem").count(), keys.length);
     await p.click("#proList .revitem.had");
     assert.equal(await p.textContent("#proQ"), [...questions][0]);
@@ -54,6 +54,6 @@ const {pathToFileURL} = require("node:url");
     assert.equal(await p.textContent("#proQ"), [...questions][0]);
     assert.ok(await p.isHidden("#proEx"));
     assert.deepEqual(errors, []);
-    console.log("31 Profi-Fragen, Fehlversuch, Skizzen, Auswertung und Neustart geprüft.");
+    console.log("27 Profi-Fragen, Fehlversuch, Skizzen, Auswertung und Neustart geprüft.");
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
